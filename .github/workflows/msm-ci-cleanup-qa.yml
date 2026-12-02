@@ -181,7 +181,7 @@ jobs:
               'lib/local-smart-automation-runtime.php','lib/local-smart-automation.php',
               'lib/n8n-story-direct-upload.php','lib/n8n-story-ingest.php',
           }
-          retired_sql=re.compile(r'(?i)\\b(?:FROM|JOIN|INTO|UPDATE|DELETE\\s+FROM|ALTER\\s+TABLE|CREATE\\s+TABLE|DROP\\s+TABLE|TRUNCATE\\s+TABLE|REFERENCES)\\s+\x60?instagram_accounts\x60?\\b')
+          retired_sql=re.compile(r'(?i)\b(?:FROM|JOIN|INTO|UPDATE|DELETE\s+FROM|ALTER\s+TABLE|CREATE\s+TABLE|DROP\s+TABLE|TRUNCATE\s+TABLE|REFERENCES)\s+\x60?instagram_accounts\x60?\b')
           for p in sorted(set(files)):
               if 'tools' in p.parts or 'migrations' in p.parts: continue
               source=p.read_text(encoding='utf-8',errors='replace')
@@ -191,7 +191,7 @@ jobs:
               if p.as_posix()=='lib/local-communication-story-reply-r2.php':
                   n8n_text=n8n_text.replace("// n8n Publisher can own the exact original even if Account360 has only metadata.","")
                   n8n_text=n8n_text.replace("~^n8n-stories/","~^approved-storage-prefix/")
-              if re.search(r'(?i)\\bn8n\\b',n8n_text) and p.as_posix() not in approved_n8n:
+              if re.search(r'(?i)\bn8n\b',n8n_text) and p.as_posix() not in approved_n8n:
                   bad.append(f'{p}: unreviewed n8n integration reference')
           if bad:
               print('\\n'.join(bad))
