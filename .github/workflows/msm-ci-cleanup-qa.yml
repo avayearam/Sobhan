@@ -42,20 +42,20 @@ jobs:
           test "$(git rev-parse HEAD)" = "$MSM_SHA"
           git merge-base --is-ancestor "$MSM_BASE_SHA" "$MSM_SHA"
           changed="$(git diff --name-only "$MSM_BASE_SHA" "$MSM_SHA" | sort)"
-          expected="$(cat <<'EOF'
-.github/workflows/c4-final-zero-legacy.yml
-.github/workflows/magic-agent-v2-safety.yml
-.github/workflows/magic-mcp-p5-read.yml
-.github/workflows/mcp-first-party-client-safety.yml
-.github/workflows/mcp-p0-publisher-inbox-media.yml
-.github/workflows/mcp-reel-base64-chunk-upload.yml
-.github/workflows/smart-flow-button-live-graph.yml
-.github/workflows/team-permissions-flow-scope.yml
-tests/team-permissions-active-flow-scope-smoke.php
-EOF
-)"
+          expected_paths=(
+            .github/workflows/c4-final-zero-legacy.yml
+            .github/workflows/magic-agent-v2-safety.yml
+            .github/workflows/magic-mcp-p5-read.yml
+            .github/workflows/mcp-first-party-client-safety.yml
+            .github/workflows/mcp-p0-publisher-inbox-media.yml
+            .github/workflows/mcp-reel-base64-chunk-upload.yml
+            .github/workflows/smart-flow-button-live-graph.yml
+            .github/workflows/team-permissions-flow-scope.yml
+            tests/team-permissions-active-flow-scope-smoke.php
+          )
+          expected="$(printf '%s\n' "${expected_paths[@]}" | sort)"
           test "$changed" = "$expected"
-          test "$(wc -l <<< "$changed")" -eq 9
+          test "${#expected_paths[@]}" -eq 9
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
