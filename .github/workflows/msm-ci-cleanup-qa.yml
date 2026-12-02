@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MSM_SHA: 732e10a5958515295d839f4f9df907c6de1d6afe
+      MSM_SHA: 16dc0e67a858647a90666c22e20f4b122bed07fb
     steps:
       - name: Validate source token and SHA
         shell: bash
