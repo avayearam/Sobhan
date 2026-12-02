@@ -59,8 +59,8 @@ jobs:
           test "$actual" = "$MSM_SHA"
           {
             echo "## MSM Linux residual QA"
-            echo "- Exact MSM source SHA: `$actual`"
-            echo "- Runner: `ubuntu-latest`"
+            printf '%s\n' "- Exact MSM source SHA: $actual"
+            printf '%s\n' "- Runner: ubuntu-latest"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up PHP 8.2
@@ -104,11 +104,11 @@ jobs:
             echo "::group::$file"
             if php "$file"; then
               echo "PASS: $file"
-              echo "- PASS: `$file`" >> "$GITHUB_STEP_SUMMARY"
+              printf '%s\n' "- PASS: $file" >> "$GITHUB_STEP_SUMMARY"
             else
               code=$?
               echo "::error file=$file::Linux regression failed with exit $code"
-              echo "- FAIL: `$file` (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+              printf '%s\n' "- FAIL: $file (exit $code)" >> "$GITHUB_STEP_SUMMARY"
               failed=1
             fi
             echo "::endgroup::"
