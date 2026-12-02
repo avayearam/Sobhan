@@ -39,7 +39,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$MSM_SHA"
           changed="$(git diff-tree --no-commit-id --name-only -r "$MSM_SHA")"
           if printf '%s\n' "$changed" | grep -Ev '^\.github/workflows/[^/]+\.yml$'; then exit 1; fi
-          test "$(printf '%s\n' "$changed" | wc -l)" -eq 7
+          test "$(printf '%s\n' "$changed" | wc -l)" -eq 8
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
