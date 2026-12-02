@@ -1,4 +1,5 @@
 name: MSM Isolated CI Cleanup QA
+# Push-triggered exact-SHA validation; workflow is also installed on default branch.
 on:
   push:
     branches: [qa/msm-ci-cleanup-20261202]
