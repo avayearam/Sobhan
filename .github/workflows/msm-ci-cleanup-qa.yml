@@ -12,7 +12,7 @@ on:
         description: Exact 40-character commit SHA from avayearam/msm-site
         required: false
         type: string
-        default: 732e10a5958515295d839f4f9df907c6de1d6afe
+        default: 16dc0e67a858647a90666c22e20f4b122bed07fb
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MSM_SHA: ${{ inputs.msm_sha || '732e10a5958515295d839f4f9df907c6de1d6afe' }}
+      MSM_SHA: ${{ inputs.msm_sha || '16dc0e67a858647a90666c22e20f4b122bed07fb' }}
     steps:
       - name: Validate source token and SHA
         shell: bash
