@@ -1,0 +1,121 @@
+name: MSM Linux Residual QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      msm_sha:
+        description: Exact 40-character commit SHA from avayearam/msm-site
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msm-linux-residual-${{ inputs.msm_sha }}
+  cancel-in-progress: false
+
+jobs:
+  linux-residual:
+    name: Linux-only media and SSE checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MSM_SHA: ${{ inputs.msm_sha }}
+    steps:
+      - name: Validate exact source SHA
+        shell: bash
+        run: |
+          if [[ ! "$MSM_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::msm_sha must be an exact 40-character Git commit SHA."
+            exit 1
+          fi
+
+      - name: Require private MSM read token
+        shell: bash
+        env:
+          MSM_SITE_READ_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+        run: |
+          if [[ -z "$MSM_SITE_READ_TOKEN" ]]; then
+            echo "::error::Add the repository secret MSM_SITE_READ_TOKEN with Contents: Read-only access to avayearam/msm-site."
+            exit 1
+          fi
+
+      - name: Checkout exact private MSM commit
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: ${{ inputs.msm_sha }}
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: msm-site
+          persist-credentials: false
+
+      - name: Verify checked-out SHA
+        shell: bash
+        run: |
+          actual="$(git -C msm-site rev-parse HEAD)"
+          echo "Requested SHA: $MSM_SHA"
+          echo "Checked out:   $actual"
+          test "$actual" = "$MSM_SHA"
+          {
+            echo "## MSM Linux residual QA"
+            echo "- Exact MSM source SHA: `$actual`"
+            echo "- Runner: `ubuntu-latest`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring
+          coverage: none
+
+      - name: Install and verify FFmpeg
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          test -x /usr/bin/ffmpeg
+          /usr/bin/ffmpeg -version | head -n 1
+
+      - name: PHP syntax checks for the three Linux tests
+        shell: bash
+        working-directory: msm-site
+        run: |
+          set -euo pipefail
+          php -l tests/mcp-flow-media-upload-smoke.php
+          php -l tests/telegram-social-runtime-regression.php
+          php -l tests/mcp-legacy-sse-transport-smoke.php
+          php -l mcp/src/FlowMediaUpload.php
+          php -l lib/local-communication-audio-prepare.php
+          php -l lib/local-telegram-social-runtime.php
+          php -l mcp/src/LegacySse.php
+
+      - name: Run all three Linux-specific regressions
+        shell: bash
+        working-directory: msm-site
+        env:
+          FFMPEG_BINARY: /usr/bin/ffmpeg
+        run: |
+          set +e
+          failed=0
+          run_check() {
+            local file="$1"
+            echo "::group::$file"
+            if php "$file"; then
+              echo "PASS: $file"
+              echo "- PASS: `$file`" >> "$GITHUB_STEP_SUMMARY"
+            else
+              code=$?
+              echo "::error file=$file::Linux regression failed with exit $code"
+              echo "- FAIL: `$file` (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+            echo "::endgroup::"
+          }
+
+          run_check tests/mcp-flow-media-upload-smoke.php
+          run_check tests/telegram-social-runtime-regression.php
+          run_check tests/mcp-legacy-sse-transport-smoke.php
+
+          exit "$failed"
