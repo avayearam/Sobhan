@@ -40,6 +40,7 @@ jobs:
           ref: ${{ env.MSM_SHA }}
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           path: msm-site
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify SHA and workflow-only commit
         working-directory: msm-site
