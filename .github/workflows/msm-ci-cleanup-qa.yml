@@ -12,7 +12,7 @@ on:
         description: Exact 40-character commit SHA from avayearam/msm-site
         required: false
         type: string
-        default: 16dc0e67a858647a90666c22e20f4b122bed07fb
+        default: efee4f49ddc7ce5eb4aa57b408916d04a665b453
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MSM_SHA: ${{ inputs.msm_sha || '16dc0e67a858647a90666c22e20f4b122bed07fb' }}
+      MSM_SHA: ${{ inputs.msm_sha || 'efee4f49ddc7ce5eb4aa57b408916d04a665b453' }}
     steps:
       - name: Validate source token and SHA
         shell: bash
@@ -74,7 +74,8 @@ jobs:
             .github/workflows/mcp-first-party-client-safety.yml \
             .github/workflows/mcp-p0-publisher-inbox-media.yml \
             .github/workflows/mcp-reel-base64-chunk-upload.yml \
-            .github/workflows/team-permissions-flow-scope.yml
+            .github/workflows/team-permissions-flow-scope.yml \
+            .github/workflows/smart-flow-button-live-graph.yml
       - name: PHP and JavaScript syntax
         working-directory: msm-site
         run: |
@@ -107,7 +108,13 @@ jobs:
             tests/n8n-readonly-data-gateway-contract.php \
             tests/mcp-flow-media-upload-smoke.php \
             tests/telegram-social-runtime-regression.php \
-            tests/mcp-legacy-sse-transport-smoke.php; do php -l "$f"; done
+            tests/mcp-legacy-sse-transport-smoke.php \
+            lib/backend-i18n-v1473.php smart-flow-button.php \
+            lang/modules/smart-direct-profile-plus/fa.php \
+            lang/modules/smart-direct-profile-plus/en.php \
+            lang/modules/smart-direct-profile-plus/ar.php \
+            tests/smart-flow-button-live-graph-regression.php \
+            tests/smart-flow-expired-button-regression.php; do php -l "$f"; done
           node --check assets/js/smart-agent-v1055.js
           node --check assets/js/team-permissions-v1.js
           node --check assets/js/router.js
@@ -173,7 +180,9 @@ jobs:
             tests/n8n-readonly-data-gateway-contract.php \
             tests/mcp-flow-media-upload-smoke.php \
             tests/telegram-social-runtime-regression.php \
-            tests/mcp-legacy-sse-transport-smoke.php; do run_check "$file"; done
+            tests/mcp-legacy-sse-transport-smoke.php \
+            tests/smart-flow-button-live-graph-regression.php \
+            tests/smart-flow-expired-button-regression.php; do run_check "$file"; done
           for file in tests/mcp-*-smoke.php; do run_check "$file"; done
           exit "$failed"
       - name: Verify C4 retired runtime and n8n allowlist
