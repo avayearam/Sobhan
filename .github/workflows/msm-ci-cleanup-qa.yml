@@ -13,7 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MSM_SHA: efee4f49ddc7ce5eb4aa57b408916d04a665b453
+      MSM_BASE_SHA: a22e72469166e6a11f63d4947d836e6a1a99316a
+      MSM_SHA: 97d6ce2865e7327b20e096c4222f2b29864b56a6
     steps:
       - name: Validate source token and SHA
         shell: bash
@@ -21,6 +22,7 @@ jobs:
           MSM_SITE_READ_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
         run: |
           set -euo pipefail
+          [[ "$MSM_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$MSM_SHA" =~ ^[0-9a-f]{40}$ ]]
           test -n "$MSM_SITE_READ_TOKEN"
       - name: Checkout exact MSM commit
@@ -32,15 +34,26 @@ jobs:
           path: msm-site
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify SHA and workflow-only commit
+      - name: Verify SHA and approved change scope
         working-directory: msm-site
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$MSM_SHA"
-          changed="$(git diff-tree --no-commit-id --name-only -r "$MSM_SHA")"
-          if printf '%s\n' "$changed" | grep -Ev '^\.github/workflows/[^/]+\.yml$'; then exit 1; fi
-          test "$(printf '%s\n' "$changed" | wc -l)" -eq 8
+          git merge-base --is-ancestor "$MSM_BASE_SHA" "$MSM_SHA"
+          changed="$(git diff --name-only "$MSM_BASE_SHA" "$MSM_SHA" | sort)"
+          expected="$(printf '%s\n' \
+            .github/workflows/c4-final-zero-legacy.yml \
+            .github/workflows/magic-agent-v2-safety.yml \
+            .github/workflows/magic-mcp-p5-read.yml \
+            .github/workflows/mcp-first-party-client-safety.yml \
+            .github/workflows/mcp-p0-publisher-inbox-media.yml \
+            .github/workflows/mcp-reel-base64-chunk-upload.yml \
+            .github/workflows/smart-flow-button-live-graph.yml \
+            .github/workflows/team-permissions-flow-scope.yml \
+            tests/team-permissions-active-flow-scope-smoke.php | sort)"
+          diff -u <(printf '%s\\n' "$expected") <(printf '%s\\n' "$changed")
+          test "$(printf '%s\\n' "$changed" | wc -l)" -eq 9
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
