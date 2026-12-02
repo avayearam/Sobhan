@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 30
     env:
       MSM_BASE_SHA: a22e72469166e6a11f63d4947d836e6a1a99316a
-      MSM_SHA: 97d6ce2865e7327b20e096c4222f2b29864b56a6
+      MSM_SHA: 0ddae2a434177a25de192acedb7c206b6acdc886
     steps:
       - name: Validate source token and SHA
         shell: bash
@@ -51,11 +51,14 @@ jobs:
             .github/workflows/mcp-reel-base64-chunk-upload.yml
             .github/workflows/smart-flow-button-live-graph.yml
             .github/workflows/team-permissions-flow-scope.yml
+            tests/mcp-publisher-extras-schema-regression.php
+            tests/mcp-rpc-error-observability-smoke.php
             tests/team-permissions-active-flow-scope-smoke.php
+            tests/telegram-social-runtime-regression.php
           )
           expected="$(printf '%s\n' "${expected_paths[@]}" | sort)"
           test "$changed" = "$expected"
-          test "${#expected_paths[@]}" -eq 9
+          test "${#expected_paths[@]}" -eq 12
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
