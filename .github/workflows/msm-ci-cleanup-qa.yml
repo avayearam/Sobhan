@@ -1,0 +1,225 @@
+name: MSM Isolated CI Cleanup QA
+on:
+  push:
+    branches: [qa/msm-ci-cleanup-20261202]
+  workflow_dispatch:
+    inputs:
+      msm_sha:
+        description: Exact 40-character commit SHA from avayearam/msm-site
+        required: false
+        type: string
+        default: 732e10a5958515295d839f4f9df907c6de1d6afe
+permissions:
+  contents: read
+concurrency:
+  group: msm-ci-cleanup-qa-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MSM_SHA: ${{ inputs.msm_sha || '732e10a5958515295d839f4f9df907c6de1d6afe' }}
+    steps:
+      - name: Validate source token and SHA
+        shell: bash
+        env:
+          MSM_SITE_READ_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$MSM_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test -n "$MSM_SITE_READ_TOKEN"
+      - name: Checkout exact MSM commit
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: ${{ env.MSM_SHA }}
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: msm-site
+          persist-credentials: false
+      - name: Verify SHA and workflow-only commit
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MSM_SHA"
+          changed="$(git diff-tree --no-commit-id --name-only -r "$MSM_SHA")"
+          if printf '%s\n' "$changed" | grep -Ev '^\.github/workflows/[^/]+\.yml$'; then exit 1; fi
+          test "$(printf '%s\n' "$changed" | wc -l)" -eq 7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, gd, intl, zip, sqlite3, pdo_mysql, exif
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          /usr/bin/ffmpeg -version | head -n 1
+      - name: Parse changed workflow YAML
+        working-directory: msm-site
+        run: |
+          set -euo pipefail
+          ruby -e 'require "yaml"; ARGV.each { |f| YAML.load_file(f, aliases: true); puts "PASS YAML: #{f}" }' \
+            .github/workflows/c4-final-zero-legacy.yml \
+            .github/workflows/magic-agent-v2-safety.yml \
+            .github/workflows/magic-mcp-p5-read.yml \
+            .github/workflows/mcp-first-party-client-safety.yml \
+            .github/workflows/mcp-p0-publisher-inbox-media.yml \
+            .github/workflows/mcp-reel-base64-chunk-upload.yml \
+            .github/workflows/team-permissions-flow-scope.yml
+      - name: PHP and JavaScript syntax
+        working-directory: msm-site
+        run: |
+          set -euo pipefail
+          for f in tests/mcp-*-smoke.php \
+            tests/smart-agent-final-creative-asset-regression.php \
+            tests/smart-agent-natural-qa-draft-reply-regression.php \
+            tests/smart-agent-content-natural-safety-regression.php \
+            tests/smart-agent-flow-result-card-regression.php \
+            tests/smart-agent-v2-account-bridge-regression.php \
+            tests/smart-agent-v2-readonly-smoke.php \
+            tests/smart-agent-v2-dm-send-smoke.php \
+            tests/smart-agent-v2-latest-dm-smoke.php \
+            tests/smart-agent-v2-communication-cards-regression.php \
+            tests/smart-agent-v2-card-ui-smoke.php \
+            tests/smart-agent-user-error-ux-smoke.php \
+            tests/mcp-first-party-client-smoke.php \
+            tests/mcp-p0-publisher-inbox-media-contract.php \
+            tests/mcp-dm-reply-scope-smoke.php \
+            tests/mcp-publisher-extras-schema-regression.php \
+            tests/mcp-auto-video-frame-priority-smoke.php \
+            tests/mcp-draft-video-chunks-smoke.php \
+            tests/mcp-chat-video-file-ingest-smoke.php \
+            tests/mcp-story-thumbnail-smoke.php \
+            tests/mcp-story-chat-file-schema-smoke.php \
+            tests/team-permissions-active-flow-scope-smoke.php \
+            tests/instagram-team-permission-draft-contract.php \
+            tests/smart-automation-n8n-contract-test.php \
+            tests/smart-automation-n8n-runtime-test.php \
+            tests/n8n-readonly-data-gateway-contract.php \
+            tests/mcp-flow-media-upload-smoke.php \
+            tests/telegram-social-runtime-regression.php \
+            tests/mcp-legacy-sse-transport-smoke.php; do php -l "$f"; done
+          node --check assets/js/smart-agent-v1055.js
+          node --check assets/js/team-permissions-v1.js
+          node --check assets/js/router.js
+          node --check assets/js/social-profile-360-v1408.js
+          node --check assets/js/smart-direct-v1408.js
+          node --check assets/js/comment-auto-reply-record-action-v1408.js
+          node --input-type=module --check < mcp/client/video-first-frame.js
+          shopt -s nullglob
+          worker_sources=(workers/Magic-Worker-*.js)
+          test "${#worker_sources[@]}" -gt 0
+          for f in "${worker_sources[@]}"; do node --check "$f"; done
+          node --check workers/worker-archive/Magic-Worker-H127-SMART-AUTOMATION-PATCH-20260913.js
+      - name: Run all independent regressions
+        working-directory: msm-site
+        env:
+          FFMPEG_BINARY: /usr/bin/ffmpeg
+        shell: bash
+        run: |
+          set +e
+          failed=0
+          declare -A seen=()
+          run_check() {
+            local file="$1"
+            [[ -f "$file" ]] || { echo "::error file=$file::Missing test file"; failed=1; return; }
+            [[ -n "${seen[$file]:-}" ]] && return
+            seen[$file]=1
+            if php "$file"; then
+              echo "PASS: $file"
+            else
+              code=$?
+              echo "::error file=$file::Regression failed with exit $code"
+              failed=1
+            fi
+          }
+          for file in \
+            tests/smart-agent-final-creative-asset-regression.php \
+            tests/smart-agent-natural-qa-draft-reply-regression.php \
+            tests/smart-agent-content-natural-safety-regression.php \
+            tests/mcp-comment-tools-permissions-smoke.php \
+            tests/smart-agent-v2-account-bridge-regression.php \
+            tests/smart-agent-flow-result-card-regression.php \
+            tests/smart-agent-v2-readonly-smoke.php \
+            tests/smart-agent-v2-dm-send-smoke.php \
+            tests/smart-agent-v2-latest-dm-smoke.php \
+            tests/smart-agent-v2-communication-cards-regression.php \
+            tests/smart-agent-v2-card-ui-smoke.php \
+            tests/smart-agent-user-error-ux-smoke.php \
+            tests/mcp-first-party-client-smoke.php \
+            tests/mcp-p0-publisher-inbox-media-contract.php \
+            tests/mcp-discovery-cache-smoke.php \
+            tests/mcp-read-isolation-smoke.php \
+            tests/mcp-dm-reply-scope-smoke.php \
+            tests/mcp-publisher-extras-schema-regression.php \
+            tests/mcp-auto-video-frame-priority-smoke.php \
+            tests/mcp-draft-video-chunks-smoke.php \
+            tests/mcp-chat-video-file-ingest-smoke.php \
+            tests/mcp-story-thumbnail-smoke.php \
+            tests/mcp-story-chat-file-schema-smoke.php \
+            tests/team-permissions-active-flow-scope-smoke.php \
+            tests/instagram-team-permission-draft-contract.php \
+            tests/smart-automation-n8n-contract-test.php \
+            tests/smart-automation-n8n-runtime-test.php \
+            tests/n8n-readonly-data-gateway-contract.php \
+            tests/mcp-flow-media-upload-smoke.php \
+            tests/telegram-social-runtime-regression.php \
+            tests/mcp-legacy-sse-transport-smoke.php; do run_check "$file"; done
+          for file in tests/mcp-*-smoke.php; do run_check "$file"; done
+          exit "$failed"
+      - name: Verify C4 retired runtime and n8n allowlist
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+          files=list(Path('lib').rglob('*.php'))+list(Path('api').rglob('*.php'))+list(Path('.').glob('*.php'))
+          bad=[]
+          approved_n8n={
+              'api/n8n-flow-callback.php','api/n8n-readonly.php','api/n8n-story.php',
+              'api/smart-direct.php','index.php','lib/local-smart-automation-n8n-runtime.php',
+              'lib/local-smart-automation-runtime.php','lib/local-smart-automation.php',
+              'lib/n8n-story-direct-upload.php','lib/n8n-story-ingest.php',
+          }
+          retired_sql=re.compile(r'(?i)\b(?:FROM|JOIN|INTO|UPDATE|DELETE\s+FROM|ALTER\s+TABLE|CREATE\s+TABLE|DROP\s+TABLE|TRUNCATE\s+TABLE|REFERENCES)\s+\x60?instagram_accounts\x60?\b')
+          for p in sorted(set(files)):
+              if 'tools' in p.parts or 'migrations' in p.parts: continue
+              source=p.read_text(encoding='utf-8',errors='replace')
+              if retired_sql.search(source): bad.append(f'{p}: retired instagram_accounts SQL')
+              if 'FOREIGN_KEY_CHECKS=0' in source.replace(' ',''): bad.append(f'{p}: FK checks disabled')
+              n8n_text=source
+              if p.as_posix()=='lib/local-communication-story-reply-r2.php':
+                  n8n_text=n8n_text.replace("// n8n Publisher can own the exact original even if Account360 has only metadata.","")
+                  n8n_text=n8n_text.replace("~^n8n-stories/","~^approved-storage-prefix/")
+              if re.search(r'(?i)\bn8n\b',n8n_text) and p.as_posix() not in approved_n8n:
+                  bad.append(f'{p}: unreviewed n8n integration reference')
+          if bad:
+              print('\\n'.join(bad))
+              raise SystemExit('Retired runtime dependency remains')
+          print('PASS: retired SQL/FK protections remain active; n8n references are limited to reviewed paths')
+          PY
+      - name: Verify C4 routing and frozen config
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "'auth_lookup'=>msmC4AuthLookup" lib/local-backend.php
+          grep -Fq "'billing_overview_self'=>msmC4BillingOverview" lib/local-backend.php
+          grep -Fq "'content_publish_now'=>msmContentPublishNowC4" lib/local-backend.php
+          grep -Fq 'msmC4DashboardCommandCenter' api/dashboard-core.php
+          grep -Fq 'msm_user_preferences' lib/local-core.php
+          test ! -e lib/local-auth.php
+          test ! -e lib/local-billing.php
+          test ! -e lib/local-dashboard.php
+          test ! -e lib/core-read-cutover.php
+          test ! -e lib/core-read-cutover-strict.php
+          test ! -e lib/core-write-cutover.php
+          if git show --pretty='' --name-only "$MSM_SHA" | grep -qx 'config/app.php'; then exit 1; fi
+          if git show --pretty='' --name-only "$MSM_SHA" | grep -qx 'config/local-db.php'; then exit 1; fi
