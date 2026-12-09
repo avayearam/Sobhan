@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      MSM_SHA: 92fb6107cf820516c316fef3c7688baeb73fb53e
+      MSM_SHA: d645a25e33ab57b4c01c2bd2b063444d5b354562
     steps:
       - name: Checkout exact private candidate
         uses: actions/checkout@v4
@@ -36,6 +36,15 @@ jobs:
           for f in lib/local-smart-automation-runtime.php lib/local-smart-automation.php lib/local-sms-otp-contract.php tests/sms-otp-generator-sender-regression.php tests/smart-direct-random-code-system-regression.php lang/modules/smart-direct-profile-plus/{fa,en,ar}.php; do php -l "$f" >/dev/null; done
           node --check assets/js/smart-direct-v1472.js
           node --check assets/js/router.js
+          test ! -e config/local-db.php
+          trap 'rm -f config/local-db.php' EXIT
+          php -r 'file_put_contents("config/local-db.php", "<?php return ".var_export(["account_encryption_key"=>bin2hex(random_bytes(32))],true).";");'
           for f in tests/smart-direct-random-code-system-regression.php tests/sms-otp-generator-sender-regression.php tests/sms-otp-format-offline.php tests/smart-direct-system-template-vars-regression.php tests/comment-first-contact-state-private-reply-smoke.php; do
-            if php "$f" >/dev/null 2>&1; then echo "PASS: $f"; else echo "::error::FAIL: $f"; exit 1; fi
+            if php "$f" >/tmp/msm-test-result 2>&1; then
+              echo "PASS: $f"
+            else
+              echo "::error::FAIL: $f"
+              grep -Eo 'PHP Fatal error:  Uncaught [A-Za-z_\\]+|PHP Parse error:|RuntimeException: (lazy generation|length|stable repeat|OTP shares same system value|sealed storage|six digit alias|resume|new execution starts fresh|alias first|unsupported width|contact state alias resolves|dynamic condition matches without logging operands|wrong code rejected|unresolved dynamic condition fails closed)' /tmp/msm-test-result | head -n 3 || true
+              exit 1
+            fi
           done
