@@ -1,0 +1,41 @@
+name: MSM System Random Code QA
+on:
+  push:
+    branches: [qa/msm-system-random-code-20261209]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MSM_SHA: 92fb6107cf820516c316fef3c7688baeb73fb53e
+    steps:
+      - name: Checkout exact private candidate
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: ${{ env.MSM_SHA }}
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: msm-site
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, curl, intl
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify SHA and run regressions
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MSM_SHA"
+          for f in lib/local-smart-automation-runtime.php lib/local-smart-automation.php lib/local-sms-otp-contract.php tests/sms-otp-generator-sender-regression.php tests/smart-direct-random-code-system-regression.php lang/modules/smart-direct-profile-plus/{fa,en,ar}.php; do php -l "$f" >/dev/null; done
+          node --check assets/js/smart-direct-v1472.js
+          node --check assets/js/router.js
+          for f in tests/smart-direct-random-code-system-regression.php tests/sms-otp-generator-sender-regression.php tests/sms-otp-format-offline.php tests/smart-direct-system-template-vars-regression.php tests/comment-first-contact-state-private-reply-smoke.php; do
+            if php "$f" >/dev/null 2>&1; then echo "PASS: $f"; else echo "::error::FAIL: $f"; exit 1; fi
+          done
