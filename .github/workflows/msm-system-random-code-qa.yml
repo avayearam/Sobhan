@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      MSM_SHA: 5a568eb70513e6bc3f544d4ed89038bf8b6d7392
+      MSM_SHA: 4626619b6032dae72921cc5371e66a595142a272
     steps:
       - name: Checkout exact private candidate
         uses: actions/checkout@v4
@@ -58,5 +58,11 @@ jobs:
             echo "PASS: flow-builder-sms-output-contract-regression.cjs"
           else
             echo "::error::FAIL: flow-builder-sms-output-contract-regression.cjs"
+            exit 1
+          fi
+          if node tests/flow-variable-dropdown-regression.cjs >/tmp/msm-test-result 2>&1; then
+            echo "PASS: flow-variable-dropdown-regression.cjs"
+          else
+            echo "::error::FAIL: flow-variable-dropdown-regression.cjs"
             exit 1
           fi
