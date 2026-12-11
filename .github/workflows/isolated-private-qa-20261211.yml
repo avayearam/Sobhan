@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: 076ef8dfccf2ebb4616e895417546a9cc95f6893
+      SOURCE_SHA: f0c8df8df21b777862e1970c050c4d93506301c9
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -65,7 +65,7 @@ jobs:
           contracts=(tests/magic-people-*-contract.php)
           workers=(tests/magic-people-worker-*.cjs tests/magic-people-worker-*.mjs)
           dbtests=(tests/magic-people-*-mariadb.php tests/magic-people-migration-cron.php)
-          test "${#contracts[@]}" -eq 11
+          test "${#contracts[@]}" -eq 12
           test "${#workers[@]}" -eq 2
           test "${#dbtests[@]}" -eq 12
           failed=0
@@ -85,7 +85,7 @@ jobs:
             done
             echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
           }
-          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php)
+          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php lib/local-communication.php lib/local-crm.php api/communication-overview-v343.php api/communication-plus.php api/communication-media-doctor-v333.php api/communication-order-v327.php tests/magic-people-communication-crm-contract.php)
           for f in "${lint[@]}"; do
             php -l "$f" >"$scratch/lint.log" 2>&1 || { echo "::error::PHP syntax failed (private diagnostics suppressed)"; exit 1; }
           done
