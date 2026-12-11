@@ -9,8 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: 3d5f58971361e1282826ac47675896634ecce715
-      BASELINE_MAIN_SHA: 60e6d7ecac5f0e1faff93beaedbb4c18a167eda2
+      SOURCE_SHA: 3688794c449785760a664222cee3f85e714b470d
+      BASELINE_MAIN_SHA: c89a0143779edd5e5e981fa396f5ef48b7f94047
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -67,10 +67,10 @@ jobs:
           echo "PASS: exact source and disposable database verified"
           shopt -s nullglob
           contracts=(tests/magic-people-*-contract.php)
-          workers=(tests/magic-people-worker-*.cjs tests/magic-people-worker-*.mjs tests/magic-worker-direct-menu-verify-regression.mjs)
+          workers=(tests/magic-people-worker-*.cjs tests/magic-people-worker-*.mjs tests/magic-worker-direct-menu-diagnostics-regression.mjs tests/magic-worker-direct-menu-provider-regression.mjs tests/magic-worker-direct-menu-verify-regression.mjs)
           dbtests=(tests/magic-people-*-mariadb.php tests/magic-people-migration-cron.php)
           test "${#contracts[@]}" -eq 16
-          test "${#workers[@]}" -eq 3
+          test "${#workers[@]}" -eq 5
           test "${#dbtests[@]}" -eq 12
           failed=0
           run_group() {
@@ -89,7 +89,7 @@ jobs:
             done
             echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
           }
-          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php lib/local-communication.php lib/local-crm.php api/communication-overview-v343.php api/communication-plus.php api/communication-media-doctor-v333.php api/communication-order-v327.php tests/magic-people-communication-crm-contract.php lib/local-smart-agent-v2-display.php lib/local-smart-agent-v2-dm.php lib/local-smart-agent-v2-engagement.php tests/magic-people-agent-boundaries-contract.php lib/local-communication-v295.php api/telegram-social-webhook.php tests/magic-people-reporting-boundaries-contract.php lib/local-comment-center.php lib/local-comment-center-history.php api/comment-center.php api/smart-automation-comment-webhook.php tests/magic-people-comment-center-boundaries-contract.php api/smart-direct.php lib/local-instagram-direct-menu-contract.php lib/local-instagram-direct-menu-draft.php shared/instagram-direct-menu.php tests/instagram-direct-menu-reconcile-regression.php tests/smart-direct-scroll-paint-regression.php index.php mcp/src/FlowJson.php mcp/src/FlowWrite.php lib/local-communication-reply-v293.php lib/local-communication-messenger-ingest.php lib/local-communication-messenger-outbound.php lib/local-smart-comment-backfill.php lib/local-telegram-social-runtime.php lib/local-communication-archive-reference-r26.php tests/magic-people-secondary-sinks-contract.php lib/local-messenger-social.php lib/local-messenger-social-runtime.php lib/local-telegram-social-form.php lib/local-messenger-notification-runtime.php api/communication-plus-reply.php)
+          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php lib/local-communication.php lib/local-communication-worker.php lib/local-crm.php api/communication-overview-v343.php api/communication-plus.php api/communication-media-doctor-v333.php api/communication-order-v327.php tests/magic-people-communication-crm-contract.php lib/local-smart-agent-v2-display.php lib/local-smart-agent-v2-dm.php lib/local-smart-agent-v2-engagement.php tests/magic-people-agent-boundaries-contract.php lib/local-communication-v295.php api/telegram-social-webhook.php tests/magic-people-reporting-boundaries-contract.php lib/local-comment-center.php lib/local-comment-center-history.php api/comment-center.php api/smart-automation-comment-webhook.php tests/magic-people-comment-center-boundaries-contract.php api/smart-direct.php lib/local-instagram-direct-menu-contract.php lib/local-instagram-direct-menu-draft.php lang/modules/instagram-direct-menu/ar.php lang/modules/instagram-direct-menu/en.php lang/modules/instagram-direct-menu/fa.php shared/instagram-direct-menu.php tests/instagram-direct-menu-reconcile-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/smart-direct-scroll-paint-regression.php index.php mcp/src/FlowJson.php mcp/src/FlowWrite.php lib/local-communication-reply-v293.php lib/local-communication-messenger-ingest.php lib/local-communication-messenger-outbound.php lib/local-smart-comment-backfill.php lib/local-telegram-social-runtime.php lib/local-communication-archive-reference-r26.php tests/magic-people-secondary-sinks-contract.php lib/local-messenger-social.php lib/local-messenger-social-runtime.php lib/local-telegram-social-form.php lib/local-messenger-notification-runtime.php api/communication-plus-reply.php)
           for f in "${lint[@]}"; do
             echo "PHP lint: $f"
           php -l "$f" >"$scratch/lint.log" 2>&1 || { echo "::error::PHP syntax failed: $f (private diagnostics suppressed)"; exit 1; }
@@ -99,13 +99,17 @@ jobs:
           node --check workers/Magic-Worker-H1572-MAGIC-PEOPLE-PRIVATE-CANDIDATE-20261211.js >"$scratch/node-lint.log" 2>&1 || { echo "::error::Worker syntax failed"; exit 1; }
           node --check workers/Magic-Worker-H1574-NATIVE-DIRECT-MENU-VERIFY-20261211.js >"$scratch/node-lint-h1574.log" 2>&1 || { echo "::error::H1574 Worker syntax failed"; exit 1; }
           node --check scripts/magic-worker-direct-menu-verify-patch.mjs >"$scratch/worker-patch-lint.log" 2>&1 || { echo "::error::Worker patch syntax failed"; exit 1; }
+node --check workers/Magic-Worker-H1575-NATIVE-DIRECT-MENU-PLATFORM-RECOVERY-20261211.js >"$scratch/node-lint-h1575-platform.log" 2>&1 || { echo "::error::H1575 platform Worker syntax failed"; exit 1; }
+node --check workers/Magic-Worker-H1575-NATIVE-DIRECT-MENU-VERIFY-DIAGNOSTICS-20261211.js >"$scratch/node-lint-h1575-diagnostics.log" 2>&1 || { echo "::error::H1575 diagnostics Worker syntax failed"; exit 1; }
+node --check scripts/magic-worker-direct-menu-platform-patch.mjs >"$scratch/worker-platform-patch-lint.log" 2>&1 || { echo "::error::Worker platform patch syntax failed"; exit 1; }
+node --check scripts/magic-worker-direct-menu-diagnostics-patch.mjs >"$scratch/worker-diagnostics-patch-lint.log" 2>&1 || { echo "::error::Worker diagnostics patch syntax failed"; exit 1; }
           node --check assets/js/router.js >"$scratch/router-lint.log" 2>&1 || { echo "::error::Router syntax failed"; exit 1; }
           node --check assets/js/smart-direct-v1472.js >"$scratch/smart-direct-lint.log" 2>&1 || { echo "::error::Smart Direct syntax failed"; exit 1; }
-          echo "Changed JS syntax: 5/5 passed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Changed JS syntax: 9/9 passed" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Worker syntax: PASS" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Worker node "${workers[@]}"
           run_group MariaDB php "${dbtests[@]}"
-          regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php tests/communication-disconnected-account-queue-guard.php tests/communication-realtime-budget-v341-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/instagram-direct-menu-queue-integration-regression.php tests/instagram-direct-menu-reconcile-regression.php tests/smart-direct-scroll-paint-regression.php)
-          test "${#regressions[@]}" -eq 12
+          regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php tests/communication-disconnected-account-queue-guard.php tests/communication-realtime-budget-v341-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/instagram-direct-menu-queue-integration-regression.php tests/instagram-direct-menu-reconcile-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/smart-direct-scroll-paint-regression.php)
+          test "${#regressions[@]}" -eq 13
           run_group Runtime php "${regressions[@]}"
           exit "$failed"
