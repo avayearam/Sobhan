@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: 39e947433c78d801a317d59b148492949a139d84
+      SOURCE_SHA: bf46ac7bf4a8c5a60dda44c014ca5bb7c23cba17
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -85,7 +85,7 @@ jobs:
             done
             echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
           }
-          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php)
+          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php)
           for f in "${lint[@]}"; do
             php -l "$f" >"$scratch/lint.log" 2>&1 || { echo "::error::PHP syntax failed"; exit 1; }
           done
