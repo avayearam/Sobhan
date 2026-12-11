@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: 4e4535e0df5fdc78bbe4f46493df84ba2e048f2d
+      SOURCE_SHA: 6514e406aa83f19df2f5d9c95ce9428dd9102b95
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -85,7 +85,7 @@ jobs:
             done
             echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
           }
-          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php)
+          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php)
           for f in "${lint[@]}"; do
             php -l "$f" >"$scratch/lint.log" 2>&1 || { echo "::error::PHP syntax failed: $f"; sed -n "1,3p" "$scratch/lint.log"; exit 1; }
           done
