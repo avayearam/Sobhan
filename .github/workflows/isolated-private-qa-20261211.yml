@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: c7b3a328c040810c87cfb22c1b8b22506dbe057a
+      SOURCE_SHA: f247e9c003912f53340de1f2757fe23807399e9e
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -65,9 +65,9 @@ jobs:
           contracts=(tests/magic-people-*-contract.php)
           workers=(tests/magic-people-worker-*.cjs tests/magic-people-worker-*.mjs)
           dbtests=(tests/magic-people-*-mariadb.php tests/magic-people-migration-cron.php)
-          test "${#contracts[@]}" -eq 9
+          test "${#contracts[@]}" -eq 10
           test "${#workers[@]}" -eq 2
-          test "${#dbtests[@]}" -eq 11
+          test "${#dbtests[@]}" -eq 12
           failed=0
           run_group() {
             local label="$1" runtime="$2"
@@ -85,7 +85,14 @@ jobs:
             done
             echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
           }
+          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php)
+          for f in "${lint[@]}"; do
+            php -l "$f" >"$scratch/lint.log" 2>&1 || { echo "::error::PHP syntax failed"; exit 1; }
+          done
+          echo "PHP syntax: ${#lint[@]}/${#lint[@]} passed" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Contract php "${contracts[@]}"
           run_group Worker node "${workers[@]}"
           run_group MariaDB php "${dbtests[@]}"
+          regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php)
+          run_group Runtime php "${regressions[@]}"
           exit "$failed"
