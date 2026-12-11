@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: e45007221d5c427ac5c9b9d701e4ce2af39f42eb
+      SOURCE_SHA: 3bd0a1fc1e96472ef32992b3779ffe6927efabb6
       BASELINE_MAIN_SHA: 419bbaed8395f9ed82bb39e30a43e1cd093e7c57
     steps:
       - name: Prepare PHP
