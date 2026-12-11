@@ -79,7 +79,7 @@ jobs:
                 passed=$((passed+1))
                 echo "PASS: $label $idx"
               else
-                echo "::error::FAIL: $label $idx (private diagnostics suppressed)"
+                echo "::error::FAIL: $label $idx ($f)"; sed -n "1,3p" "$scratch/result.log"
                 failed=1
               fi
             done
