@@ -99,17 +99,17 @@ jobs:
           node --check workers/Magic-Worker-H1572-MAGIC-PEOPLE-PRIVATE-CANDIDATE-20261211.js >"$scratch/node-lint.log" 2>&1 || { echo "::error::Worker syntax failed"; exit 1; }
           node --check workers/Magic-Worker-H1574-NATIVE-DIRECT-MENU-VERIFY-20261211.js >"$scratch/node-lint-h1574.log" 2>&1 || { echo "::error::H1574 Worker syntax failed"; exit 1; }
           node --check scripts/magic-worker-direct-menu-verify-patch.mjs >"$scratch/worker-patch-lint.log" 2>&1 || { echo "::error::Worker patch syntax failed"; exit 1; }
-node --check workers/Magic-Worker-H1575-NATIVE-DIRECT-MENU-PLATFORM-RECOVERY-20261211.js >"$scratch/node-lint-h1575-platform.log" 2>&1 || { echo "::error::H1575 platform Worker syntax failed"; exit 1; }
-node --check workers/Magic-Worker-H1575-NATIVE-DIRECT-MENU-VERIFY-DIAGNOSTICS-20261211.js >"$scratch/node-lint-h1575-diagnostics.log" 2>&1 || { echo "::error::H1575 diagnostics Worker syntax failed"; exit 1; }
-node --check scripts/magic-worker-direct-menu-platform-patch.mjs >"$scratch/worker-platform-patch-lint.log" 2>&1 || { echo "::error::Worker platform patch syntax failed"; exit 1; }
-node --check scripts/magic-worker-direct-menu-diagnostics-patch.mjs >"$scratch/worker-diagnostics-patch-lint.log" 2>&1 || { echo "::error::Worker diagnostics patch syntax failed"; exit 1; }
+          node --check workers/Magic-Worker-H1575-NATIVE-DIRECT-MENU-PLATFORM-RECOVERY-20261211.js >"$scratch/node-lint-h1575-platform.log" 2>&1 || { echo "::error::H1575 platform Worker syntax failed"; exit 1; }
+          node --check workers/Magic-Worker-H1575-NATIVE-DIRECT-MENU-VERIFY-DIAGNOSTICS-20261211.js >"$scratch/node-lint-h1575-diagnostics.log" 2>&1 || { echo "::error::H1575 diagnostics Worker syntax failed"; exit 1; }
+          node --check scripts/magic-worker-direct-menu-platform-patch.mjs >"$scratch/worker-platform-patch-lint.log" 2>&1 || { echo "::error::Worker platform patch syntax failed"; exit 1; }
+          node --check scripts/magic-worker-direct-menu-diagnostics-patch.mjs >"$scratch/worker-diagnostics-patch-lint.log" 2>&1 || { echo "::error::Worker diagnostics patch syntax failed"; exit 1; }
           node --check assets/js/router.js >"$scratch/router-lint.log" 2>&1 || { echo "::error::Router syntax failed"; exit 1; }
           node --check assets/js/smart-direct-v1472.js >"$scratch/smart-direct-lint.log" 2>&1 || { echo "::error::Smart Direct syntax failed"; exit 1; }
           echo "Changed JS syntax: 9/9 passed" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Worker syntax: PASS" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Worker node "${workers[@]}"
           run_group MariaDB php "${dbtests[@]}"
-          regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php tests/communication-disconnected-account-queue-guard.php tests/communication-realtime-budget-v341-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/instagram-direct-menu-queue-integration-regression.php tests/instagram-direct-menu-reconcile-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/smart-direct-scroll-paint-regression.php)
-          test "${#regressions[@]}" -eq 13
+          regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php tests/communication-disconnected-account-queue-guard.php tests/communication-realtime-budget-v341-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/instagram-direct-menu-queue-integration-regression.php tests/instagram-direct-menu-reconcile-regression.php tests/smart-direct-scroll-paint-regression.php)
+          test "${#regressions[@]}" -eq 12
           run_group Runtime php "${regressions[@]}"
           exit "$failed"
