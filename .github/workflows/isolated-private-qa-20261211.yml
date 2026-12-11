@@ -9,8 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: b2b3e0a21f6b5b212b6b2e17535e148d538388c4
-      BASELINE_MAIN_SHA: 6f21b8580f5b9ba5d055fb28ac3d3e80f56288ae
+      SOURCE_SHA: a3220f35fd016b7044481c03636870bceb583db2
+      BASELINE_MAIN_SHA: f543b068d97b0f9f7e2453aca69c946a3bba1fbc
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
