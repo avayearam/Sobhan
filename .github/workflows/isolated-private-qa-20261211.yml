@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: f247e9c003912f53340de1f2757fe23807399e9e
+      SOURCE_SHA: 39e947433c78d801a317d59b148492949a139d84
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -91,6 +91,8 @@ jobs:
           done
           echo "PHP syntax: ${#lint[@]}/${#lint[@]} passed" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Contract php "${contracts[@]}"
+          node --check workers/Magic-Worker-H1572-MAGIC-PEOPLE-PRIVATE-CANDIDATE-20261211.js >"$scratch/node-lint.log" 2>&1 || { echo "::error::Worker syntax failed"; exit 1; }
+          echo "Worker syntax: PASS" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Worker node "${workers[@]}"
           run_group MariaDB php "${dbtests[@]}"
           regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php)
