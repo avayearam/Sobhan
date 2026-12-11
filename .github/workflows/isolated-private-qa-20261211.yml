@@ -9,8 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: c92c316752c9b0770d3f56051d80c5f0621ce214
-      BASELINE_MAIN_SHA: 0ad68d6c402c1594396f3ddc545b7f05439cd7e8
+      SOURCE_SHA: e45007221d5c427ac5c9b9d701e4ce2af39f42eb
+      BASELINE_MAIN_SHA: 419bbaed8395f9ed82bb39e30a43e1cd093e7c57
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -89,7 +89,7 @@ jobs:
             done
             echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
           }
-          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php lib/local-communication.php lib/local-crm.php api/communication-overview-v343.php api/communication-plus.php api/communication-media-doctor-v333.php api/communication-order-v327.php tests/magic-people-communication-crm-contract.php lib/local-smart-agent-v2-display.php lib/local-smart-agent-v2-dm.php lib/local-smart-agent-v2-engagement.php tests/magic-people-agent-boundaries-contract.php lib/local-communication-v295.php api/telegram-social-webhook.php tests/magic-people-reporting-boundaries-contract.php lib/local-comment-center.php lib/local-comment-center-history.php api/comment-center.php api/smart-automation-comment-webhook.php tests/magic-people-comment-center-boundaries-contract.php index.php)
+          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php lib/local-communication.php lib/local-crm.php api/communication-overview-v343.php api/communication-plus.php api/communication-media-doctor-v333.php api/communication-order-v327.php tests/magic-people-communication-crm-contract.php lib/local-smart-agent-v2-display.php lib/local-smart-agent-v2-dm.php lib/local-smart-agent-v2-engagement.php tests/magic-people-agent-boundaries-contract.php lib/local-communication-v295.php api/telegram-social-webhook.php tests/magic-people-reporting-boundaries-contract.php lib/local-comment-center.php lib/local-comment-center-history.php api/comment-center.php api/smart-automation-comment-webhook.php tests/magic-people-comment-center-boundaries-contract.php tests/smart-direct-scroll-paint-regression.php index.php)
           for f in "${lint[@]}"; do
             php -l "$f" >"$scratch/lint.log" 2>&1 || { echo "::error::PHP syntax failed (private diagnostics suppressed)"; exit 1; }
           done
@@ -102,6 +102,7 @@ jobs:
           echo "Worker syntax: PASS" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Worker node "${workers[@]}"
           run_group MariaDB php "${dbtests[@]}"
-          regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php tests/communication-disconnected-account-queue-guard.php tests/communication-realtime-budget-v341-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/instagram-direct-menu-queue-integration-regression.php)
+          regressions=(tests/communication-exact-realtime-v344-regression.php tests/smart-direct-latency-r20-contract.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-subflow-recovery-contract.php tests/smart-flow-button-live-graph-regression.php tests/communication-disconnected-account-queue-guard.php tests/communication-realtime-budget-v341-regression.php tests/instagram-direct-menu-publish-ui-regression.php tests/instagram-direct-menu-queue-integration-regression.php tests/smart-direct-scroll-paint-regression.php)
+          test "${#regressions[@]}" -eq 11
           run_group Runtime php "${regressions[@]}"
           exit "$failed"
