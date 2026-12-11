@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: fdb94403247c34ef551f1705fb6dbaac4fc0d7cb
+      SOURCE_SHA: 1b14d158011f9dd5385d4c346382fef47a913d68
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -85,13 +85,16 @@ jobs:
             done
             echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
           }
-          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php lib/local-communication.php lib/local-crm.php api/communication-overview-v343.php api/communication-plus.php api/communication-media-doctor-v333.php api/communication-order-v327.php tests/magic-people-communication-crm-contract.php lib/local-smart-agent-v2-display.php lib/local-smart-agent-v2-dm.php lib/local-smart-agent-v2-engagement.php tests/magic-people-agent-boundaries-contract.php)
+          lint=(lib/local-magic-people-secret-guard.php lib/local-smart-automation-runtime.php lib/local-magic-people-execution-quarantine.php lib/local-smart-agent-runtime.php lib/local-smart-agent.php lib/local-smart-agent-v2.php lib/local-smart-agent-task.php lib/local-smart-direct.php api/smart-direct-report-csv.php api/smart-agent-runtime.php api/smart-agent-workspace.php api/smart-agent.php tests/magic-people-execution-quarantine-contract.php tests/magic-people-execution-quarantine-mariadb.php tests/magic-people-secret-guard-contract.php mcp/src/CommentTools.php mcp/src/DmReply.php mcp/src/DmReaction.php mcp/src/MessengerInbox.php mcp/src/CrmTools.php mcp/src/FlowReads.php mcp/src/FlowAnalyticsReads.php tests/magic-people-mcp-boundaries-contract.php lib/local-communication.php lib/local-crm.php api/communication-overview-v343.php api/communication-plus.php api/communication-media-doctor-v333.php api/communication-order-v327.php tests/magic-people-communication-crm-contract.php lib/local-smart-agent-v2-display.php lib/local-smart-agent-v2-dm.php lib/local-smart-agent-v2-engagement.php tests/magic-people-agent-boundaries-contract.php index.php)
           for f in "${lint[@]}"; do
             php -l "$f" >"$scratch/lint.log" 2>&1 || { echo "::error::PHP syntax failed (private diagnostics suppressed)"; exit 1; }
           done
           echo "PHP syntax: ${#lint[@]}/${#lint[@]} passed" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Contract php "${contracts[@]}"
           node --check workers/Magic-Worker-H1572-MAGIC-PEOPLE-PRIVATE-CANDIDATE-20261211.js >"$scratch/node-lint.log" 2>&1 || { echo "::error::Worker syntax failed"; exit 1; }
+          node --check assets/js/router.js >"$scratch/router-lint.log" 2>&1 || { echo "::error::Router syntax failed"; exit 1; }
+          node --check assets/js/smart-direct-v1472.js >"$scratch/smart-direct-lint.log" 2>&1 || { echo "::error::Smart Direct syntax failed"; exit 1; }
+          echo "Changed JS syntax: 3/3 passed" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Worker syntax: PASS" | tee -a "$GITHUB_STEP_SUMMARY"
           run_group Worker node "${workers[@]}"
           run_group MariaDB php "${dbtests[@]}"
