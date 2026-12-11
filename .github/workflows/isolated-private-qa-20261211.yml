@@ -1,0 +1,91 @@
+name: Isolated private source QA
+on:
+  push:
+    branches: [qa/magic-people-20261211]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: 6335a1cd84d020e677759009cad59324d141f903
+    steps:
+      - name: Prepare PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, intl, pdo_mysql, gd, zip
+          coverage: none
+      - name: Prepare Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Checkout exact private candidate
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: private-source
+          persist-credentials: false
+      - name: Verify candidate and execute isolated tests
+        working-directory: private-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          umask 077
+          scratch="$(mktemp -d)"
+          db="qa-db-$GITHUB_RUN_ID"
+          cleanup() {
+            docker rm -f -v "$db" >/dev/null 2>&1 || true
+            rm -rf "$scratch"
+          }
+          trap cleanup EXIT
+          export MP_QA_PORT=33306
+          export MP_QA_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MP_QA_PASSWORD"
+          export MP_QA_DATADIR=/var/lib/mysql
+          if ! docker run -d --name "$db" -p 127.0.0.1:33306:3306 -e MYSQL_ROOT_PASSWORD="$MP_QA_PASSWORD" -e MYSQL_ROOT_HOST=% mariadb:10.4.32 >"$scratch/db.log" 2>&1; then
+            echo "::error::Disposable MariaDB startup failed."
+            exit 1
+          fi
+          ready=0
+          for i in $(seq 1 60); do
+            if php -r '$p=new PDO("mysql:host=127.0.0.1;port=".getenv("MP_QA_PORT"),"root",getenv("MP_QA_PASSWORD")); if(rtrim($p->query("SELECT @@datadir")->fetchColumn(),"/")!==getenv("MP_QA_DATADIR"))exit(1);' >"$scratch/ready.log" 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1 || { echo "::error::Isolated DB verification failed."; exit 1; }
+          echo "PASS: exact source and disposable database verified"
+          shopt -s nullglob
+          contracts=(tests/magic-people-*-contract.php)
+          workers=(tests/magic-people-worker-*.cjs tests/magic-people-worker-*.mjs)
+          dbtests=(tests/magic-people-*-mariadb.php tests/magic-people-migration-cron.php)
+          test "${#contracts[@]}" -eq 9
+          test "${#workers[@]}" -eq 2
+          test "${#dbtests[@]}" -eq 11
+          failed=0
+          run_group() {
+            local label="$1" runtime="$2"
+            shift 2
+            local idx=0 passed=0
+            for f in "$@"; do
+              idx=$((idx+1))
+              if "$runtime" "$f" >"$scratch/result.log" 2>&1; then
+                passed=$((passed+1))
+                echo "PASS: $label $idx"
+              else
+                echo "::error::FAIL: $label $idx (private diagnostics suppressed)"
+                failed=1
+              fi
+            done
+            echo "$label: $passed/$idx passed" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          run_group Contract php "${contracts[@]}"
+          run_group Worker node "${workers[@]}"
+          run_group MariaDB php "${dbtests[@]}"
+          exit "$failed"
