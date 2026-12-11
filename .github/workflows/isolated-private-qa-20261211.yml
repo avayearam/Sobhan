@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 20
     env:
       SOURCE_SHA: c92c316752c9b0770d3f56051d80c5f0621ce214
+      BASELINE_MAIN_SHA: 0ad68d6c402c1594396f3ddc545b7f05439cd7e8
     steps:
       - name: Prepare PHP
         uses: shivammathur/setup-php@v2
@@ -35,6 +36,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor "$BASELINE_MAIN_SHA" "$SOURCE_SHA" || { echo "::error::QA source does not include required latest main baseline"; exit 1; }
+          echo "Main baseline ancestry: PASS" | tee -a "$GITHUB_STEP_SUMMARY"
           umask 077
           scratch="$(mktemp -d)"
           db="qa-db-$GITHUB_RUN_ID"
