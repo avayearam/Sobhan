@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE_SHA: 3688794c449785760a664222cee3f85e714b470d
+      SOURCE_SHA: 5d4fdbc60cc2fd906f9a2f8ad58ac87740bf9b6c
       BASELINE_MAIN_SHA: c89a0143779edd5e5e981fa396f5ef48b7f94047
     steps:
       - name: Prepare PHP
@@ -83,7 +83,7 @@ jobs:
                 passed=$((passed+1))
                 echo "PASS: $label $idx"
               else
-                echo "::error::FAIL: $label $idx (private diagnostics suppressed)"
+                echo "::error::FAIL: $label $idx [$f] (private diagnostics suppressed)"
                 failed=1
               fi
             done
