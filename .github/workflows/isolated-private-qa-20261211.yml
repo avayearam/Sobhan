@@ -29,6 +29,7 @@ jobs:
           ref: ${{ env.SOURCE_SHA }}
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           path: private-source
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify candidate and execute isolated tests
         working-directory: private-source
