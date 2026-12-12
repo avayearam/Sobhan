@@ -8,9 +8,17 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: isolated_fixture_only
+          MARIADB_DATABASE: webhook_qa
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
     env:
-      MSM_SHA: e72b2724c9af40655d6df1853edc963584da8648
+      MSM_SHA: 1eb90826619f7a861c264c797b0533a1d2272882
     steps:
       - uses: shivammathur/setup-php@v2
         with:
@@ -37,13 +45,27 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          for f in lib/local-smart-automation.php lib/local-smart-automation-runtime.php api/smart-direct.php lib/local-smart-automation-http-storage.php lib/local-smart-automation-http-runtime.php tests/smart-automation-http-runtime-contract-test.php lib/local-smart-automation-http-contract.php lib/local-smart-automation-http-transport.php lib/local-smart-automation-webhook-contract.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php; do
+          for f in api/automation-webhook.php lib/local-smart-automation-webhook-storage.php lib/local-smart-automation-webhook-runtime.php tests/smart-automation-webhook-db-regression.php lib/local-smart-automation.php lib/local-smart-automation-runtime.php api/smart-direct.php lib/local-smart-automation-http-storage.php lib/local-smart-automation-http-runtime.php tests/smart-automation-http-runtime-contract-test.php lib/local-smart-automation-http-contract.php lib/local-smart-automation-http-transport.php lib/local-smart-automation-webhook-contract.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php; do
             if php -l "$f" >/dev/null 2>&1; then echo "PASS syntax: $f"; else echo "FAIL syntax: $f"; failed=1; fi
           done
           for f in tests/smart-automation-http-runtime-contract-test.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-n8n-outcomes-test.php tests/smart-automation-n8n-wake-test.php; do
             if php "$f" >/dev/null 2>&1; then echo "PASS regression: $f"; else echo "FAIL regression: $f"; failed=1; fi
           done
           exit "$failed"
+      - name: JavaScript syntax
+        working-directory: msm-site
+        run: |
+          set -euo pipefail
+          for f in assets/js/smart-direct-v1472.js assets/js/router.js; do
+            if node --check "$f" >/dev/null 2>&1; then echo "PASS JS syntax: $f"; else echo "FAIL JS syntax: $f"; exit 1; fi
+          done
+      - name: Isolated MariaDB webhook receipt regression
+        working-directory: msm-site
+        env:
+          WEBHOOK_QA_DSN: mysql:host=127.0.0.1;port=3306;dbname=webhook_qa;charset=utf8mb4
+          WEBHOOK_QA_PASSWORD: isolated_fixture_only
+        run: |
+          if php tests/smart-automation-webhook-db-regression.php >/dev/null 2>&1; then echo "PASS MariaDB webhook receipts"; else echo "FAIL MariaDB webhook receipts"; exit 1; fi
       - name: Live HTTPS GET smoke (public fixture, no credentials)
         working-directory: msm-site
         shell: bash
