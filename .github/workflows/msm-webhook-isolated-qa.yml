@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      MSM_SHA: 9dc008498191d2d29c0411fdb12901ffd669dc19
+      MSM_SHA: e72b2724c9af40655d6df1853edc963584da8648
     steps:
       - uses: shivammathur/setup-php@v2
         with:
@@ -37,10 +37,10 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          for f in lib/local-smart-automation-http-contract.php lib/local-smart-automation-http-transport.php lib/local-smart-automation-webhook-contract.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php; do
+          for f in lib/local-smart-automation.php lib/local-smart-automation-runtime.php api/smart-direct.php lib/local-smart-automation-http-storage.php lib/local-smart-automation-http-runtime.php tests/smart-automation-http-runtime-contract-test.php lib/local-smart-automation-http-contract.php lib/local-smart-automation-http-transport.php lib/local-smart-automation-webhook-contract.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php; do
             if php -l "$f" >/dev/null 2>&1; then echo "PASS syntax: $f"; else echo "FAIL syntax: $f"; failed=1; fi
           done
-          for f in tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-n8n-outcomes-test.php tests/smart-automation-n8n-wake-test.php; do
+          for f in tests/smart-automation-http-runtime-contract-test.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-n8n-outcomes-test.php tests/smart-automation-n8n-wake-test.php; do
             if php "$f" >/dev/null 2>&1; then echo "PASS regression: $f"; else echo "FAIL regression: $f"; failed=1; fi
           done
           exit "$failed"
