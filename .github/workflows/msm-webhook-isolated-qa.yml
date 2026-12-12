@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          for f in mcp/src/Protocol.php mcp/src/FlowNodeContracts.php mcp/src/FlowJson.php mcp/src/FlowReads.php mcp/index.php tests/mcp-flow-node-contracts-smoke.php api/automation-webhook.php lib/local-smart-automation-webhook-storage.php lib/local-smart-automation-webhook-runtime.php tests/smart-automation-webhook-db-regression.php lib/local-smart-automation.php lib/local-smart-automation-runtime.php api/smart-direct.php lib/local-smart-automation-http-storage.php lib/local-smart-automation-http-runtime.php tests/smart-automation-http-runtime-contract-test.php lib/local-smart-automation-http-contract.php lib/local-smart-automation-http-transport.php lib/local-smart-automation-webhook-contract.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php; do
+          for f in index.php mcp/src/Protocol.php mcp/src/FlowNodeContracts.php mcp/src/FlowJson.php mcp/src/FlowReads.php mcp/index.php tests/mcp-flow-node-contracts-smoke.php api/automation-webhook.php lib/local-smart-automation-webhook-storage.php lib/local-smart-automation-webhook-runtime.php tests/smart-automation-webhook-db-regression.php lib/local-smart-automation.php lib/local-smart-automation-runtime.php api/smart-direct.php lib/local-smart-automation-http-storage.php lib/local-smart-automation-http-runtime.php tests/smart-automation-http-runtime-contract-test.php lib/local-smart-automation-http-contract.php lib/local-smart-automation-http-transport.php lib/local-smart-automation-webhook-contract.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php; do
             if php -l "$f" >/dev/null 2>&1; then echo "PASS syntax: $f"; else echo "FAIL syntax: $f"; failed=1; fi
           done
           for f in tests/mcp-flow-node-contracts-smoke.php tests/smart-agent-v2-node-contracts-readonly-regression.php tests/mcp-n8n-native-node-smoke.php tests/smart-automation-http-runtime-contract-test.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-n8n-outcomes-test.php tests/smart-automation-n8n-wake-test.php; do
@@ -56,7 +56,7 @@ jobs:
         working-directory: msm-site
         run: |
           set -euo pipefail
-          for f in assets/js/smart-direct-v1472.js assets/js/router.js; do
+          for f in assets/js/smart-direct-v1472.js assets/js/router.js tests/smart-automation-http-webhook-browser.cjs; do
             if node --check "$f" >/dev/null 2>&1; then echo "PASS JS syntax: $f"; else echo "FAIL JS syntax: $f"; exit 1; fi
           done
       - name: Isolated MariaDB webhook receipt regression
