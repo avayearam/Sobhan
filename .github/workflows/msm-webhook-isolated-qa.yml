@@ -91,13 +91,16 @@ jobs:
             echo "FAIL real HTTPS transport"
             exit 1
           fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Native panel browser QA (isolated mocked API)
         working-directory: msm-site
         run: |
           set -euo pipefail
-          npm install --no-save --ignore-scripts playwright@1.56.1 >/tmp/msm-browser-install.log 2>&1
-          npx playwright install --with-deps chromium >/tmp/msm-browser-setup.log 2>&1
-          if node tests/smart-automation-http-webhook-browser.cjs >/tmp/msm-browser-qa.log 2>&1; then
+          npm install --prefix /tmp/msm-webhook-browser playwright@1.56.1 >/tmp/msm-browser-install.log 2>&1 || { grep -E '^npm (ERR!|error) code ' /tmp/msm-browser-install.log | head -3; exit 1; }
+          node /tmp/msm-webhook-browser/node_modules/playwright/cli.js install --with-deps chromium >/tmp/msm-browser-setup.log 2>&1 || { echo "FAIL chromium setup"; exit 1; }
+          if NODE_PATH=/tmp/msm-webhook-browser/node_modules node tests/smart-automation-http-webhook-browser.cjs >/tmp/msm-browser-qa.log 2>&1; then
             grep -E '^PASS native editor interaction (fa|en|ar)$' /tmp/msm-browser-qa.log
           else
             grep -E '^PASS native editor interaction (fa|en|ar)$' /tmp/msm-browser-qa.log || true
