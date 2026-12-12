@@ -106,7 +106,7 @@ jobs:
           else
             grep -E '^PASS native editor interaction (fa|en|ar)$' /tmp/msm-browser-qa.log || true
             grep -E '^QA_FAILURE (fa|en|ar|none) [a-z-]+ (timeout|assertion|exception)$' /tmp/msm-browser-qa.log || true
-            grep -E '^FAIL UI stage: [a-z-]+ [A-Za-z]+$' /tmp/msm-browser-qa.log || true
+            grep -E '^(FAIL UI stage: [a-z-]+ [A-Za-z]+|QA_FAILURE (fa|en|ar|none) [a-zA-Z0-9_-]+ (timeout|assertion|exception))$' /tmp/msm-browser-qa.log || true
             echo "FAIL native panel browser QA"
             exit 1
           fi
