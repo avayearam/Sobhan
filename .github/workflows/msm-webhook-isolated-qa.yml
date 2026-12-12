@@ -98,15 +98,9 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.56.1 >/tmp/msm-browser-install.log 2>&1
           npx playwright install --with-deps chromium >/tmp/msm-browser-setup.log 2>&1
           if node tests/smart-automation-http-webhook-browser.cjs >/tmp/msm-browser-qa.log 2>&1; then
-            grep -E '^PASS native editor interaction (fa|en|ar)
-        if: always()
-        run: rm -rf msm-site
- /tmp/msm-browser-qa.log
+            grep -E '^PASS native editor interaction (fa|en|ar)$' /tmp/msm-browser-qa.log
           else
-            grep -E '^PASS native editor interaction (fa|en|ar)
-        if: always()
-        run: rm -rf msm-site
- /tmp/msm-browser-qa.log || true
+            grep -E '^PASS native editor interaction (fa|en|ar)$' /tmp/msm-browser-qa.log || true
             echo "FAIL native panel browser QA"
             exit 1
           fi
