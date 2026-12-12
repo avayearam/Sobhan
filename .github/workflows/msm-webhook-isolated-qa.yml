@@ -18,7 +18,7 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
     env:
-      MSM_SHA: 8d51245ae117ddac2a0f6883d4fc3f77cdfabb53
+      MSM_SHA: 51de2162ff61a9949a5950ef2e701063885c0397
     steps:
       - uses: shivammathur/setup-php@v2
         with:
@@ -66,6 +66,20 @@ jobs:
           WEBHOOK_QA_PASSWORD: isolated_fixture_only
         run: |
           if php tests/smart-automation-webhook-db-regression.php >/dev/null 2>&1; then echo "PASS MariaDB webhook receipts"; else echo "FAIL MariaDB webhook receipts"; exit 1; fi
+      - name: Native queue, graph and transport integration on canonical fixture schema
+        working-directory: msm-site
+        env:
+          WEBHOOK_QA_DSN: mysql:host=127.0.0.1;port=3306;dbname=webhook_qa;charset=utf8mb4
+          WEBHOOK_QA_PASSWORD: isolated_fixture_only
+        run: |
+          set -euo pipefail
+          if php -l tests/smart-automation-webhook-native-runtime-regression.php >/dev/null 2>&1 && php tests/smart-automation-webhook-native-runtime-regression.php > /tmp/msm-webhook-runtime-qa.log 2>&1; then
+            echo "PASS native queue, graph and transport integration"
+          else
+            grep -E '^PASS [a-zA-Z0-9 ,.-]+$' /tmp/msm-webhook-runtime-qa.log || true
+            echo "FAIL native runtime integration"
+            exit 1
+          fi
       - name: Live HTTPS GET smoke (public fixture, no credentials)
         working-directory: msm-site
         shell: bash
