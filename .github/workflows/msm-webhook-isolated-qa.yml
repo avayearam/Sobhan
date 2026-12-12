@@ -18,7 +18,7 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
     env:
-      MSM_SHA: 56b057ad528672a97c207c731fb95bada9f16f27
+      MSM_SHA: 4e008aa9a692d6b1d967173ee1aeeae75274d396
     steps:
       - uses: shivammathur/setup-php@v2
         with:
@@ -106,6 +106,7 @@ jobs:
           else
             grep -E '^PASS native editor interaction (fa|en|ar)$' /tmp/msm-browser-qa.log || true
             grep -E '^QA_FAILURE (fa|en|ar|none) [a-z-]+ (timeout|assertion|exception)$' /tmp/msm-browser-qa.log || true
+            grep -E '^FAIL UI stage: [a-z-]+ [A-Za-z]+$' /tmp/msm-browser-qa.log || true
             echo "FAIL native panel browser QA"
             exit 1
           fi
