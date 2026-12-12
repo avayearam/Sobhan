@@ -18,7 +18,7 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
     env:
-      MSM_SHA: 94320ac5eda64925443644b0748c831ce1945015
+      MSM_SHA: dbf9ab98b544adfddbb43642543c32828abb0ff7
     steps:
       - uses: shivammathur/setup-php@v2
         with:
@@ -99,7 +99,8 @@ jobs:
         run: |
           set -euo pipefail
           npm install --prefix /tmp/msm-webhook-browser playwright@1.56.1 >/tmp/msm-browser-install.log 2>&1 || { grep -E '^npm (ERR!|error) code ' /tmp/msm-browser-install.log | head -3; exit 1; }
-          node /tmp/msm-webhook-browser/node_modules/playwright/cli.js install --with-deps chromium >/tmp/msm-browser-setup.log 2>&1 || { echo "FAIL chromium setup"; exit 1; }
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -n "$browser" ]; then export WEBHOOK_QA_BROWSER="$browser"; else node /tmp/msm-webhook-browser/node_modules/playwright/cli.js install chromium >/tmp/msm-browser-setup.log 2>&1 || { echo "FAIL chromium setup"; exit 1; }; fi
           if NODE_PATH=/tmp/msm-webhook-browser/node_modules node tests/smart-automation-http-webhook-browser.cjs >/tmp/msm-browser-qa.log 2>&1; then
             grep -E '^PASS native editor interaction (fa|en|ar)$' /tmp/msm-browser-qa.log
           else
