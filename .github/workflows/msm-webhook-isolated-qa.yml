@@ -1,0 +1,60 @@
+name: MSM Webhook isolated QA
+on:
+  push:
+    branches: [qa/msm-webhook-20261212]
+    paths: ['.github/workflows/msm-webhook-isolated-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MSM_SHA: 9dc008498191d2d29c0411fdb12901ffd669dc19
+    steps:
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, intl, pdo_mysql
+          coverage: none
+      - name: Checkout exact private candidate
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: ${{ env.MSM_SHA }}
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: msm-site
+          persist-credentials: false
+      - name: Verify exact candidate and PHP environment
+        working-directory: msm-site
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MSM_SHA"
+          php -r 'exit(extension_loaded("curl") && defined("FILTER_FLAG_GLOBAL_RANGE") ? 0 : 1);'
+      - name: PHP syntax and independent regressions
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          for f in lib/local-smart-automation-http-contract.php lib/local-smart-automation-http-transport.php lib/local-smart-automation-webhook-contract.php tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php; do
+            if php -l "$f" >/dev/null 2>&1; then echo "PASS syntax: $f"; else echo "FAIL syntax: $f"; failed=1; fi
+          done
+          for f in tests/smart-automation-http-contract-test.php tests/smart-automation-http-transport-test.php tests/smart-automation-n8n-contract-test.php tests/smart-automation-n8n-runtime-test.php tests/smart-automation-n8n-outcomes-test.php tests/smart-automation-n8n-wake-test.php; do
+            if php "$f" >/dev/null 2>&1; then echo "PASS regression: $f"; else echo "FAIL regression: $f"; failed=1; fi
+          done
+          exit "$failed"
+      - name: Live HTTPS GET smoke (public fixture, no credentials)
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          if php -r 'require "lib/local-smart-automation-http-transport.php"; $r=msmHttpActionSend("https://example.com/","GET",[],null,10); exit($r["outcome"]==="success" && $r["status"]===200 && strlen($r["body"])>0 ? 0:1);' >/dev/null 2>&1; then
+            echo "PASS real HTTPS transport"
+          else
+            echo "FAIL real HTTPS transport"
+            exit 1
+          fi
+      - name: Remove private checkout
+        if: always()
+        run: rm -rf msm-site
