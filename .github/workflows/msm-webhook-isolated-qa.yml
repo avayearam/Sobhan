@@ -18,7 +18,7 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
     env:
-      MSM_SHA: 04e1301c1bec2d891337a9d70f513d72b850a0f6
+      MSM_SHA: 3474aa99bb0884c1c5548e30a0f9e8784a6b17c4
     steps:
       - uses: shivammathur/setup-php@v2
         with:
