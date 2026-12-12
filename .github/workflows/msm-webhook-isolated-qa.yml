@@ -18,7 +18,7 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
     env:
-      MSM_SHA: 3474aa99bb0884c1c5548e30a0f9e8784a6b17c4
+      MSM_SHA: 94320ac5eda64925443644b0748c831ce1945015
     steps:
       - uses: shivammathur/setup-php@v2
         with:
@@ -89,6 +89,25 @@ jobs:
             echo "PASS real HTTPS transport"
           else
             echo "FAIL real HTTPS transport"
+            exit 1
+          fi
+      - name: Native panel browser QA (isolated mocked API)
+        working-directory: msm-site
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts playwright@1.56.1 >/tmp/msm-browser-install.log 2>&1
+          npx playwright install --with-deps chromium >/tmp/msm-browser-setup.log 2>&1
+          if node tests/smart-automation-http-webhook-browser.cjs >/tmp/msm-browser-qa.log 2>&1; then
+            grep -E '^PASS native editor interaction (fa|en|ar)
+        if: always()
+        run: rm -rf msm-site
+ /tmp/msm-browser-qa.log
+          else
+            grep -E '^PASS native editor interaction (fa|en|ar)
+        if: always()
+        run: rm -rf msm-site
+ /tmp/msm-browser-qa.log || true
+            echo "FAIL native panel browser QA"
             exit 1
           fi
       - name: Remove private checkout
