@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      MSM_SHA: 8c1703213fd08c6db98a7e7f5a3394e4c5c7991d
-      MSM_BASE_SHA: 39a634e2f398f8141215e14a3f6021b6e531cf4f
+      MSM_SHA: 00bd54b4e1326c6e491198f682cb86fb934bd510
+      MSM_BASE_SHA: 5efc1a98648ab3cde4738e42f94bfef8fb04571a
     steps:
       - name: Checkout exact private candidate
         uses: actions/checkout@v4
