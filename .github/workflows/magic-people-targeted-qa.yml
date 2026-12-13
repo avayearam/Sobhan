@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      MSM_SHA: 8d3bbf1feabf760cdaf29a877b3840b50bf637d5
+      MSM_SHA: f8b32ff927d7194cc64aef9edaa4121a25159070
       MSM_BASE_SHA: d45ec83aab322de03b78d32644ed34f302de0168
     steps:
       - name: Checkout exact private candidate
@@ -74,6 +74,8 @@ jobs:
               print('Exception category:',m.group(1))
           for m in re.finditer(r'SQLSTATE\[([A-Z0-9]{5})\]',s):
               print('SQLSTATE:',m.group(1))
+          for m in re.finditer(r'SQLSTATE\[[A-Z0-9]{5}\]:[^\n]*?\b(1267|1253|1271|1205|1213|1064|1054|1146)\b',s):
+              print('Database diagnostic code:',m.group(1))
           for m in re.finditer(r'(?:/|\\)(magic-people[-a-z0-9]+\.php)(?:\((\d+)\)|:(\d+)| on line (\d+))',s):
               print('Fixture location:',m.group(1),next(x for x in m.groups()[1:] if x))
           PY
