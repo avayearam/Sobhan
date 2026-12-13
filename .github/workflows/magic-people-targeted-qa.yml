@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      MSM_SHA: f695517dfaef96e4a5d8efb02548bb42ce259441
+      MSM_SHA: a61df127564ce14bb034cffcda05c6dce0b15f74
       MSM_BASE_SHA: 713f53d6136f97d6d9e1e92adffc20988d14493e
     steps:
       - name: Checkout exact private candidate
@@ -112,6 +112,22 @@ jobs:
           fi
           echo "Checks: $count; failures: $failed" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$failed" -eq 0
+      - name: Verify real Chromium candidate layout
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MP_CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$MP_CHROME_PATH"
+          npm install --prefix "$RUNNER_TEMP/mp-browser" --no-audit --no-fund --ignore-scripts playwright-core@1.51.1 > /dev/null 2>&1
+          export NODE_PATH="$RUNNER_TEMP/mp-browser/node_modules"
+          if node tests/browser-magic-people-candidate-layout.cjs > "$RUNNER_TEMP/mp-browser-test.log" 2>&1; then
+            echo "PASS: real Chromium candidate layout, RTL desktop/mobile, three rows and selection"
+          else
+            echo "::error::FAIL: real Chromium candidate layout (private output withheld)"
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/mp-browser-test.log"
       - name: Remove private checkout
         if: always()
         run: rm -rf msm-site
