@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      MSM_SHA: 4d72ea309ca83c72bb445289df40d7d1a773927b
+      MSM_SHA: 8d3bbf1feabf760cdaf29a877b3840b50bf637d5
       MSM_BASE_SHA: d45ec83aab322de03b78d32644ed34f302de0168
     steps:
       - name: Checkout exact private candidate
@@ -64,6 +64,19 @@ jobs:
               echo "PASS: $label"
             else
               echo "::error::FAIL: $label (private test output withheld)"
+              # Only report safe diagnostic codes and fixture line numbers; never print source or arbitrary output.
+              python3 - "$RUNNER_TEMP/mp-test.log" <<'PY'
+          import sys,re
+          from pathlib import Path
+          s=Path(sys.argv[1]).read_text(errors='replace')
+          print('Passed fixture assertions:',len(re.findall(r'^PASS ',s,re.M)))
+          for m in re.finditer(r'(?:Uncaught |Fatal error: |PHP Fatal error: )(PDOException|RuntimeException|TypeError|Error|ValueError|AssertionError)(?::| )',s):
+              print('Exception category:',m.group(1))
+          for m in re.finditer(r'SQLSTATE\[([A-Z0-9]{5})\]',s):
+              print('SQLSTATE:',m.group(1))
+          for m in re.finditer(r'(?:/|\\)(magic-people[-a-z0-9]+\.php)(?:\((\d+)\)|:(\d+)| on line (\d+))',s):
+              print('Fixture location:',m.group(1),next(x for x in m.groups()[1:] if x))
+          PY
               failed=$((failed+1))
             fi
             rm -f "$RUNNER_TEMP/mp-test.log"
@@ -84,6 +97,17 @@ jobs:
               *) check "$(basename "$f")" node "$f" ;;
             esac
           done
+          if [ "$failed" -ne 0 ]; then
+            git checkout --detach "$MSM_BASE_SHA" --quiet > /dev/null 2>&1
+            for f in tests/magic-people-connect-admission-mariadb.php tests/magic-people-retention-mariadb.php; do
+              if php "$f" > "$RUNNER_TEMP/mp-base.log" 2>&1; then
+                echo "Baseline PASS: $(basename "$f")"
+              else
+                echo "Baseline FAIL: $(basename "$f")"
+              fi
+              rm -f "$RUNNER_TEMP/mp-base.log"
+            done
+          fi
           echo "Checks: $count; failures: $failed" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$failed" -eq 0
       - name: Remove private checkout
