@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      MSM_SHA: 3755eaa5d5425bf94df022c155a83842020e8da5
+      MSM_SHA: c3ba49431f070198631e75a7cf80362cb0d97109
       MSM_BASE_SHA: 5efc1a98648ab3cde4738e42f94bfef8fb04571a
     steps:
       - name: Checkout exact private candidate
