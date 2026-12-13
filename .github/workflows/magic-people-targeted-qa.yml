@@ -1,0 +1,91 @@
+name: Magic People targeted QA
+on:
+  push:
+    branches: [qa/magic-people-20261213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MSM_SHA: 4d72ea309ca83c72bb445289df40d7d1a773927b
+      MSM_BASE_SHA: d45ec83aab322de03b78d32644ed34f302de0168
+    steps:
+      - name: Checkout exact private candidate
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: ${{ env.MSM_SHA }}
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: msm-site
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql, curl, intl, gd, sqlite3
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare disposable loopback MariaDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mariadb-server
+          dir="$(mktemp -d)"
+          mariadb-install-db --no-defaults --datadir="$dir" --auth-root-authentication-method=normal > /dev/null 2>&1
+          mariadbd --no-defaults --datadir="$dir" --bind-address=127.0.0.1 --port=33307 --socket="$dir/qa.sock" --pid-file="$dir/qa.pid" --log-error="$dir/qa.log" --user="$(id -un)" &
+          for i in $(seq 1 40); do
+            if mariadb-admin --no-defaults --protocol=tcp -h127.0.0.1 -P33307 -uroot ping >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          mariadb-admin --no-defaults --protocol=tcp -h127.0.0.1 -P33307 -uroot ping >/dev/null
+          echo "MP_QA_PORT=33307" >> "$GITHUB_ENV"
+          echo "MP_QA_PASSWORD=" >> "$GITHUB_ENV"
+          echo "MP_QA_DATADIR=$dir" >> "$GITHUB_ENV"
+      - name: Verify source and run changed-file syntax plus regressions
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MSM_SHA"
+          git merge-base --is-ancestor "$MSM_BASE_SHA" "$MSM_SHA"
+          git diff --check "$MSM_BASE_SHA" "$MSM_SHA" >/dev/null 2>&1
+          failed=0
+          count=0
+          check() {
+            local label="$1"; shift
+            count=$((count+1))
+            if "$@" > "$RUNNER_TEMP/mp-test.log" 2>&1; then
+              echo "PASS: $label"
+            else
+              echo "::error::FAIL: $label (private test output withheld)"
+              failed=$((failed+1))
+            fi
+            rm -f "$RUNNER_TEMP/mp-test.log"
+          }
+          while IFS= read -r f; do
+            case "$f" in
+              config/app.php|config/local-db.php) exit 1 ;;
+              *.php) check "PHP syntax" php -l "$f" ;;
+              *.js|*.cjs|*.mjs) check "JS syntax" node --check "$f" ;;
+            esac
+          done < <(git diff --name-only "$MSM_BASE_SHA" "$MSM_SHA")
+          shopt -s nullglob
+          tests=(tests/magic-people*.php tests/magic-people*.cjs tests/magic-people*.mjs)
+          test "${#tests[@]}" -ge 35
+          for f in "${tests[@]}"; do
+            case "$f" in
+              *.php) check "$(basename "$f")" php "$f" ;;
+              *) check "$(basename "$f")" node "$f" ;;
+            esac
+          done
+          echo "Checks: $count; failures: $failed" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$failed" -eq 0
+      - name: Remove private checkout
+        if: always()
+        run: rm -rf msm-site
