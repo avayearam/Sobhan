@@ -1,0 +1,107 @@
+name: MSM Magic Connect isolated QA
+on:
+  push:
+    branches: [qa/msm-magic-connect-20261215]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MSM_SHA: 68fa383c43ab943a7e2a87d71060047cec7550fb
+      BASE_SHA: 493737cd3e94b8faf81b5eaa12778b13ae912521
+      MP_QA_PORT: '33307'
+      MP_QA_PASSWORD: 'synthetic-qa-only-20261215'
+      MP_QA_DATADIR: /var/lib/mysql
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-qa-only-20261215
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - 33307:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: ${{ env.MSM_SHA }}
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: msm-site
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, pdo_mysql, openssl, intl
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify exact candidate and changed file syntax
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MSM_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$MSM_SHA"
+          git diff --check "$BASE_SHA" "$MSM_SHA"
+          if git diff --name-only "$BASE_SHA" "$MSM_SHA" | grep -Eq '^config/(app|local-db)\.php$'; then exit 1; fi
+          while IFS= read -r f; do
+            case "$f" in
+              *.php) php -l "$f" >/tmp/msm-lint.log 2>&1 ;;
+              *.js|*.mjs|*.cjs) node --check "$f" >/tmp/msm-lint.log 2>&1 ;;
+            esac
+          done < <(git diff --name-only --diff-filter=ACM "$BASE_SHA" "$MSM_SHA")
+          echo 'PASS exact source, frozen configs and changed PHP/JS syntax'
+      - name: Magic Connect contracts and Worker regressions
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_check() {
+            if "$@" >/tmp/msm-qa.log 2>&1; then
+              echo "PASS: $*"
+            else
+              echo "::error::FAIL: $* (private source output withheld)"
+              return 1
+            fi
+          }
+          for f in tests/magic-people-connect-admission-contract.php tests/magic-people-connect-ingress-contract.php tests/magic-people-connect-link-contract.php tests/magic-people-secret-guard-contract.php tests/magic-people-ui-api-contract.php; do run_check php "$f"; done
+          run_check node tests/magic-people-consent-tabs-runtime.cjs
+          run_check node tests/magic-worker-h1582-instagram-code-regression.mjs
+      - name: Real isolated MariaDB lifecycle
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e config/local-db.php
+          trap 'rm -f config/local-db.php' EXIT
+          printf "<?php return ['host'=>'127.0.0.1','port'=>33307,'database'=>'magic_link_qa','username'=>'root','password'=>'synthetic-qa-only-20261215','charset'=>'utf8mb4','account_encryption_key'=>'isolated-magic-connect-qa-key-not-production'];\n" > config/local-db.php
+          if php tests/magic-people-connect-link-mariadb.php >/tmp/msm-qa.log 2>&1; then
+            echo 'PASS isolated MariaDB lifecycle (provider transport mocked)'
+          else
+            echo '::error::MariaDB lifecycle failed (private source output withheld)'
+            exit 1
+          fi
+      - name: Compare i18n guard against unchanged baseline
+        working-directory: msm-site
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=0
+          baseline=0
+          python3 tools/i18n-active-guard.py >/tmp/msm-i18n-candidate.log 2>&1 || candidate=$?
+          git worktree add --detach /tmp/msm-i18n-base "$BASE_SHA" >/dev/null 2>&1
+          (cd /tmp/msm-i18n-base && python3 tools/i18n-active-guard.py) >/tmp/msm-i18n-base.log 2>&1 || baseline=$?
+          if [ "$candidate" -eq 0 ]; then
+            echo 'PASS i18n guard'
+          elif [ "$candidate" -eq "$baseline" ] && cmp -s /tmp/msm-i18n-candidate.log /tmp/msm-i18n-base.log; then
+            echo 'Existing baseline i18n failure reproduced identically; no new regression'
+          else
+            echo '::error::New or differing i18n guard failure'
+            exit 1
+          fi
