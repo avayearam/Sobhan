@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      MSM_SHA: 68fa383c43ab943a7e2a87d71060047cec7550fb
+      MSM_SHA: d53d194ad5c38512e229431d5789e5d211985fe7
       BASE_SHA: 493737cd3e94b8faf81b5eaa12778b13ae912521
       MP_QA_PORT: '33307'
       MP_QA_PASSWORD: 'synthetic-qa-only-20261215'
