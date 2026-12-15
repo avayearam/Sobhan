@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      MSM_SHA: dad61e6e09a65f2bae062f69663d98d722dfad1f
-      BASE_SHA: 772f4b274838ec82f30eada37f06890a555d4a76
+      MSM_SHA: 44f8f1ef1e0b7417f745be0121a311c777ae342d
+      BASE_SHA: b8d1518761e76b4966e97c9938a9626f0decaba4
       MP_QA_PORT: '33307'
       MP_QA_PASSWORD: 'synthetic-qa-only-20261215'
       MP_QA_DATADIR: /var/lib/mysql
