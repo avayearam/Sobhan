@@ -68,18 +68,33 @@ jobs:
           done < "$RUNNER_TEMP/private-paths"
           test "$n" -gt 0
           echo "Changed PHP files linted: $n"
-          for test in subscription-admission-policy-contract subscription-network-usage-contract subscription-pool-contract; do
-            if ! php8.3 "tests/$test.php" >"$RUNNER_TEMP/private-test.log" 2>&1; then echo "FAIL: $test"; exit 1; fi
-            echo "PASS: $test"
-          done
-      - name: Real MariaDB concurrent pool test
+          echo 'All changed PHP files parse successfully'
+      - name: Run all contracts and real MariaDB tests with safe diagnostics
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/msm-private-source"
-          if ! php8.3 tests/subscription-pool-mariadb.php >"$RUNNER_TEMP/private-test.log" 2>&1; then echo 'FAIL: MariaDB race and reservation tests'; exit 1; fi
-          grep -Fxq 'PASS: real MariaDB pool races, expiry, claim, rollback and isolation' "$RUNNER_TEMP/private-test.log"
-          echo 'PASS: real MariaDB pool races, expiry, claim, rollback and isolation'
+          failed=0
+          for test in subscription-admission-policy-contract subscription-network-usage-contract subscription-pool-contract subscription-pool-mariadb; do
+            if php8.3 "tests/$test.php" >"$RUNNER_TEMP/private-test.log" 2>&1 && grep -q '^PASS:' "$RUNNER_TEMP/private-test.log"; then
+              echo "PASS: $test"
+            else
+              failed=1
+              echo "FAIL: $test"
+              python3 - "tests/$test.php" "$RUNNER_TEMP/private-test.log" <<'PY'
+          import pathlib,re,sys
+          src=pathlib.Path(sys.argv[1]).read_text().splitlines()
+          log=pathlib.Path(sys.argv[2]).read_text(errors='replace')
+          for label in re.findall(r'^FAIL: ([^\r\n]+)$',log,re.M):
+              lines=[i for i,line in enumerate(src,1) if repr(label) in line or ('"'+label+'"') in line]
+              if lines:
+                  print('Assertion source line(s): '+','.join(map(str,lines)))
+          for number in re.findall(r'thrown in [^\r\n]+ on line (\d+)',log):
+              print('Exception source line: '+number)
+          PY
+            fi
+          done
+          exit "$failed"
       - name: Remove disposable database and private files
         if: always()
         shell: bash
