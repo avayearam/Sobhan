@@ -1,0 +1,88 @@
+name: MSM subscription isolated QA
+on:
+  push:
+    branches: [qa/msm-subscription-20261218]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: msm-subscription-isolated-qa
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      MSM_SHA: d5eac60ed859211a27155cfa091fad9575226280
+      MSM_BASE_SHA: f12400ee65f16c8dfb385b9a9105e7af921ea1b5
+    steps:
+      - name: Fetch exact private revision without persisting credentials
+        shell: bash
+        env:
+          MSM_SITE_READ_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$MSM_SITE_READ_TOKEN" || { echo 'Private checkout credential unavailable'; exit 1; }
+          [[ "$MSM_SHA" =~ ^[a-f0-9]{40}$ && "$MSM_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          dir="$RUNNER_TEMP/msm-private-source"
+          git init -q "$dir"
+          auth=$(printf 'x-access-token:%s' "$MSM_SITE_READ_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          if ! GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git -C "$dir" fetch --no-tags --depth=1 https://github.com/avayearam/msm-site.git "$MSM_SHA" "$MSM_BASE_SHA" >"$RUNNER_TEMP/private-checkout.log" 2>&1; then
+            echo 'Private source fetch failed'; exit 1
+          fi
+          unset auth MSM_SITE_READ_TOKEN
+          git -C "$dir" checkout --detach "$MSM_SHA" >"$RUNNER_TEMP/private-checkout.log" 2>&1
+          test "$(git -C "$dir" rev-parse HEAD)" = "$MSM_SHA"
+          git -C "$dir" cat-file -e "$MSM_BASE_SHA^{commit}"
+          echo 'Exact private source verified'
+      - name: PHP and MariaDB prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq php8.3-cli php8.3-mysql php8.3-mbstring php8.3-curl php8.3-xml
+          php8.3 -r 'if (!extension_loaded("pdo_mysql")) exit(1); echo "PHP ".PHP_VERSION." / PDO MySQL ready\n";'
+          pw=$(openssl rand -hex 24)
+          echo "::add-mask::$pw"
+          printf 'MSM_SUBSCRIPTION_FIXTURE_PASSWORD=%s\nMSM_SUBSCRIPTION_FIXTURE=1\n' "$pw" >> "$GITHUB_ENV"
+          docker run -d --name msm-subscription-ci-db -p 127.0.0.1:33317:3306 -e MARIADB_ROOT_PASSWORD="$pw" -e MARIADB_ROOT_HOST=% -e MARIADB_DATABASE=msm_subscription_ci_fixture mariadb:10.11 >/dev/null
+          for i in $(seq 1 60); do
+            if MSM_SUBSCRIPTION_FIXTURE_PASSWORD="$pw" php8.3 -r 'new PDO("mysql:host=127.0.0.1;port=33317;dbname=msm_subscription_ci_fixture","root",getenv("MSM_SUBSCRIPTION_FIXTURE_PASSWORD"));' >/dev/null 2>&1; then
+              echo 'Disposable MariaDB fixture ready'; exit 0
+            fi
+            sleep 2
+          done
+          echo 'MariaDB fixture did not become ready'; exit 1
+      - name: Syntax and existing contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/msm-private-source"
+          git diff --name-only -z "$MSM_BASE_SHA" "$MSM_SHA" > "$RUNNER_TEMP/private-paths"
+          n=0
+          while IFS= read -r -d '' f; do
+            [[ "$f" == *.php && -f "$f" ]] || continue
+            n=$((n+1))
+            if ! php8.3 -l "$f" >"$RUNNER_TEMP/private-test.log" 2>&1; then echo "PHP lint failed at changed file index $n"; exit 1; fi
+          done < "$RUNNER_TEMP/private-paths"
+          test "$n" -gt 0
+          echo "Changed PHP files linted: $n"
+          for test in subscription-admission-policy-contract subscription-network-usage-contract subscription-pool-contract; do
+            if ! php8.3 "tests/$test.php" >"$RUNNER_TEMP/private-test.log" 2>&1; then echo "FAIL: $test"; exit 1; fi
+            echo "PASS: $test"
+          done
+      - name: Real MariaDB concurrent pool test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/msm-private-source"
+          if ! php8.3 tests/subscription-pool-mariadb.php >"$RUNNER_TEMP/private-test.log" 2>&1; then echo 'FAIL: MariaDB race and reservation tests'; exit 1; fi
+          grep -Fxq 'PASS: real MariaDB pool races, expiry, claim, rollback and isolation' "$RUNNER_TEMP/private-test.log"
+          echo 'PASS: real MariaDB pool races, expiry, claim, rollback and isolation'
+      - name: Remove disposable database and private files
+        if: always()
+        shell: bash
+        run: |
+          docker rm -f msm-subscription-ci-db >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/msm-private-source" "$RUNNER_TEMP/private-checkout.log" "$RUNNER_TEMP/private-test.log" "$RUNNER_TEMP/private-paths"
