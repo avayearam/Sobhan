@@ -89,8 +89,13 @@ jobs:
               lines=[i for i,line in enumerate(src,1) if repr(label) in line or ('"'+label+'"') in line]
               if lines:
                   print('Assertion source line(s): '+','.join(map(str,lines)))
-          for number in re.findall(r'thrown in [^\r\n]+ on line (\d+)',log):
-              print('Exception source line: '+number)
+          for filename,number in re.findall(r'thrown in [^\r\n]*?([a-zA-Z0-9_-]+\.php) on line (\d+)',log):
+              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','subscription-pool-contract.php','subscription-network-usage-contract.php']:
+                  print('Exception location: '+filename+':'+number)
+          for kind in ['TypeError','ValueError','ArgumentCountError','Error','RuntimeException','UnexpectedValueException','PDOException']:
+              if re.search(r'Uncaught '+kind+r'\b',log): print('Exception class: '+kind)
+          for marker in ['Undefined constant','Call to undefined function','Cannot redeclare','must be of type','Unsupported operand types','Undefined array key','Cannot access offset','Division by zero']:
+              if marker in log: print('Diagnostic category: '+marker)
           PY
             fi
           done
