@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      MSM_SHA: 116f7584f915cb0452fb847721922ed27d1ac801
+      MSM_SHA: bf2a4bf7609efbb2a47f29d919a87499e9c79a27
       MSM_BASE_SHA: 18a6fe8538562e95edac2ac3d6439d8ffd95ae71
     steps:
       - name: Fetch exact private revision without persisting credentials
