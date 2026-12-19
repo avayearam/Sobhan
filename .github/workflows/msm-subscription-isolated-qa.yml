@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      MSM_SHA: eccbbcd309cd6f1138009cec543744e5ecc6d2ff
-      MSM_BASE_SHA: 936c4b87330069840192ee3a67580e163059e9d9
+      MSM_SHA: cc83cc29abb3634ab4dc0799ae0554844817c716
+      MSM_BASE_SHA: 02abe69243bcd97a380b950c79999d45219d38e5
     steps:
       - name: Fetch exact private revision without persisting credentials
         shell: bash
@@ -111,7 +111,7 @@ jobs:
               if lines:
                   print('Assertion source line(s): '+','.join(map(str,lines)))
           for filename,number in re.findall(r'thrown in [^\r\n]*?([a-zA-Z0-9_-]+\.php) on line (\d+)',log):
-              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','local-subscription-pool-index.php','subscription-pool-contract.php','subscription-network-usage-contract.php','instagram-oauth-webhook-flow-regression.php','social-channels-regression.php','local-users-social.php','local-telegram-social.php','local-messenger-social.php','local-social-channels.php','MsmReadOnlyDataGateway.php','subscription-runtime-adapters-contract.php','instagram-delete-otp-regression.php','mcp-messenger-account-secure-draft-contract.php','instagram-connection-health-smoke.php']:
+              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','local-subscription-pool-index.php','local-subscription-pool-preview.php','local-subscription-rollout.php','subscription-pool-contract.php','subscription-network-usage-contract.php','instagram-oauth-webhook-flow-regression.php','social-channels-regression.php','local-users-social.php','local-telegram-social.php','local-messenger-social.php','local-social-channels.php','MsmReadOnlyDataGateway.php','subscription-runtime-adapters-contract.php','instagram-delete-otp-regression.php','mcp-messenger-account-secure-draft-contract.php','instagram-connection-health-smoke.php']:
                   print('Exception location: '+filename+':'+number)
           for kind in ['TypeError','ValueError','ArgumentCountError','Error','RuntimeException','UnexpectedValueException','PDOException','DateMalformedStringException','DateException','DateError']:
               if re.search(r'Uncaught '+kind+r'\b',log): print('Exception class: '+kind)
