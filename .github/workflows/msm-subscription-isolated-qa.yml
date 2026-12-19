@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      MSM_SHA: f2339ad030f0d2f0bdf18fcb2ad6cc6e33f7e13c
+      MSM_SHA: 3a7a7d18040982237b1a2a34b4605b17686e64f1
       MSM_BASE_SHA: f12400ee65f16c8dfb385b9a9105e7af921ea1b5
     steps:
       - name: Fetch exact private revision without persisting credentials
@@ -69,6 +69,27 @@ jobs:
           test "$n" -gt 0
           echo "Changed PHP files linted: $n"
           echo 'All changed PHP files parse successfully'
+      - name: Check existing deletion contract on exact main for comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C "$RUNNER_TEMP/msm-private-source" worktree add --detach "$RUNNER_TEMP/msm-base" "$MSM_BASE_SHA" >"$RUNNER_TEMP/private-checkout.log" 2>&1
+          cd "$RUNNER_TEMP/msm-base"
+          if php8.3 tests/instagram-delete-otp-regression.php >"$RUNNER_TEMP/private-test.log" 2>&1; then
+            echo "Baseline deletion contract PASS"
+          else
+            echo "Baseline deletion contract FAIL (diagnostic only; candidate must pass)"
+            python3 - <<'PY'
+          import pathlib,re
+          src=pathlib.Path("tests/instagram-delete-otp-regression.php").read_text().splitlines()
+          log=pathlib.Path(__import__('os').environ['RUNNER_TEMP']+'/private-test.log').read_text(errors='replace')
+          for label in re.findall(r'^- ([^\r\n]+)$',log,re.M):
+              lines=[i for i,line in enumerate(src,1) if repr(label) in line or ('"'+label+'"') in line]
+              if lines: print('Baseline assertion source line(s): '+','.join(map(str,lines)))
+          PY
+          fi
+          cd "$RUNNER_TEMP"
+          git -C "$RUNNER_TEMP/msm-private-source" worktree remove "$RUNNER_TEMP/msm-base" --force >"$RUNNER_TEMP/private-checkout.log" 2>&1
       - name: Run all contracts and real MariaDB tests with safe diagnostics
         shell: bash
         run: |
@@ -85,7 +106,28 @@ jobs:
           import pathlib,re,sys
           src=pathlib.Path(sys.argv[1]).read_text().splitlines()
           log=pathlib.Path(sys.argv[2]).read_text(errors='replace')
-          for label in re.findall(r'^FAIL: ([^\r\n]+)$',log,re.M):
+          for label in re.findall(r'^(?:FAIL: |- )([^\r\n]+)
+              lines=[i for i,line in enumerate(src,1) if repr(label) in line or ('"'+label+'"') in line]
+              if lines:
+                  print('Assertion source line(s): '+','.join(map(str,lines)))
+          for filename,number in re.findall(r'thrown in [^\r\n]*?([a-zA-Z0-9_-]+\.php) on line (\d+)',log):
+              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','subscription-pool-contract.php','subscription-network-usage-contract.php','instagram-oauth-webhook-flow-regression.php','social-channels-regression.php','local-users-social.php','local-telegram-social.php','local-messenger-social.php','local-social-channels.php','MsmReadOnlyDataGateway.php','subscription-runtime-adapters-contract.php','instagram-delete-otp-regression.php','mcp-messenger-account-secure-draft-contract.php','instagram-connection-health-smoke.php']:
+                  print('Exception location: '+filename+':'+number)
+          for kind in ['TypeError','ValueError','ArgumentCountError','Error','RuntimeException','UnexpectedValueException','PDOException','DateMalformedStringException','DateException','DateError']:
+              if re.search(r'Uncaught '+kind+r'\b',log): print('Exception class: '+kind)
+          for marker in ['Undefined constant','Call to undefined function','Cannot redeclare','must be of type','Unsupported operand types','Undefined array key','Cannot access offset','Division by zero']:
+              if marker in log: print('Diagnostic category: '+marker)
+          PY
+            fi
+          done
+          exit "$failed"
+      - name: Remove disposable database and private files
+        if: always()
+        shell: bash
+        run: |
+          docker rm -f msm-subscription-ci-db >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/msm-private-source" "$RUNNER_TEMP/msm-base" "$RUNNER_TEMP/private-checkout.log" "$RUNNER_TEMP/private-test.log" "$RUNNER_TEMP/private-paths"
+,log,re.M):
               lines=[i for i,line in enumerate(src,1) if repr(label) in line or ('"'+label+'"') in line]
               if lines:
                   print('Assertion source line(s): '+','.join(map(str,lines)))
