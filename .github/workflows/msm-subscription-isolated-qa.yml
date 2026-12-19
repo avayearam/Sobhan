@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      MSM_SHA: 06c5c824acb949dc629672105215886f6155092d
-      MSM_BASE_SHA: 2d5a1ef4ba9a1fdbd70309571b1042abeeafbb4f
+      MSM_SHA: 7142e8d36bd62e0fe6b546e8bac8f4298af80c82
+      MSM_BASE_SHA: 18a6fe8538562e95edac2ac3d6439d8ffd95ae71
     steps:
       - name: Fetch exact private revision without persisting credentials
         shell: bash
@@ -69,6 +69,13 @@ jobs:
           test "$n" -gt 0
           echo "Changed PHP files linted: $n"
           echo 'All changed PHP files parse successfully'
+          j=0
+          while IFS= read -r -d '' f; do
+            [[ "$f" == *.js && -f "$f" ]] || continue
+            j=$((j+1))
+            if ! node --check "$f" >"$RUNNER_TEMP/private-test.log" 2>&1; then echo "JS lint failed at changed file index $j"; exit 1; fi
+          done < "$RUNNER_TEMP/private-paths"
+          echo "Changed JavaScript files linted: $j"
       - name: Check existing deletion contract on exact main for comparison
         shell: bash
         run: |
@@ -111,7 +118,7 @@ jobs:
               if lines:
                   print('Assertion source line(s): '+','.join(map(str,lines)))
           for filename,number in re.findall(r'thrown in [^\r\n]*?([a-zA-Z0-9_-]+\.php) on line (\d+)',log):
-              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','local-subscription-pool-index.php','local-subscription-pool-preview.php','local-subscription-rollout.php','subscription-pool-contract.php','subscription-network-usage-contract.php','instagram-oauth-webhook-flow-regression.php','social-channels-regression.php','local-users-social.php','local-telegram-social.php','local-messenger-social.php','local-social-channels.php','MsmReadOnlyDataGateway.php','subscription-runtime-adapters-contract.php','instagram-delete-otp-regression.php','mcp-messenger-account-secure-draft-contract.php','instagram-connection-health-smoke.php']:
+              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','local-subscription-pool-index.php','local-subscription-pool-preview.php','local-subscription-rollout.php','subscription-pool-contract.php','subscription-network-usage-contract.php','instagram-oauth-webhook-flow-regression.php','social-channels-regression.php','local-users-social.php','local-instagram-follower-admission.php','local-telegram-social.php','local-messenger-social.php','local-social-channels.php','MsmReadOnlyDataGateway.php','subscription-runtime-adapters-contract.php','instagram-delete-otp-regression.php','mcp-messenger-account-secure-draft-contract.php','instagram-connection-health-smoke.php']:
                   print('Exception location: '+filename+':'+number)
           for kind in ['TypeError','ValueError','ArgumentCountError','Error','RuntimeException','UnexpectedValueException','PDOException','DateMalformedStringException','DateException','DateError']:
               if re.search(r'Uncaught '+kind+r'\b',log): print('Exception class: '+kind)
