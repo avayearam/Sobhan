@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      MSM_SHA: ed772b65a7bf503d9ca5bfdcf8ba3c78ba560698
+      MSM_SHA: 00c001e735c388b49b80586a916b76f0b4b1fc80
       MSM_BASE_SHA: f12400ee65f16c8dfb385b9a9105e7af921ea1b5
     steps:
       - name: Fetch exact private revision without persisting credentials
@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/msm-private-source"
           failed=0
-          for test in subscription-admission-policy-contract subscription-network-usage-contract subscription-pool-contract subscription-pool-mariadb; do
+          for test in subscription-admission-policy-contract subscription-network-usage-contract subscription-pool-contract subscription-pool-mariadb instagram-oauth-webhook-flow-regression social-channels-regression; do
             if php8.3 "tests/$test.php" >"$RUNNER_TEMP/private-test.log" 2>&1 && grep -q '^PASS:' "$RUNNER_TEMP/private-test.log"; then
               echo "PASS: $test"
             else
@@ -90,7 +90,7 @@ jobs:
               if lines:
                   print('Assertion source line(s): '+','.join(map(str,lines)))
           for filename,number in re.findall(r'thrown in [^\r\n]*?([a-zA-Z0-9_-]+\.php) on line (\d+)',log):
-              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','subscription-pool-contract.php','subscription-network-usage-contract.php']:
+              if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','subscription-pool-contract.php','subscription-network-usage-contract.php','instagram-oauth-webhook-flow-regression.php','social-channels-regression.php','local-users-social.php','local-telegram-social.php','local-messenger-social.php','local-social-channels.php']:
                   print('Exception location: '+filename+':'+number)
           for kind in ['TypeError','ValueError','ArgumentCountError','Error','RuntimeException','UnexpectedValueException','PDOException','DateMalformedStringException','DateException','DateError']:
               if re.search(r'Uncaught '+kind+r'\b',log): print('Exception class: '+kind)
