@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      MSM_SHA: e7ba3bd8e49615d581cf00234ce6e4011660ffac
-      MSM_BASE_SHA: 8054bc14621f9a528adc2a052af40704117acea1
+      MSM_SHA: 2fa122a3763aba71d35b4454e7101e3cef58b2b4
+      MSM_BASE_SHA: ecfdeae2ec5359a84603424a79d9cbf25e546a20
     steps:
       - name: Fetch exact private revision without persisting credentials
         shell: bash
@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/msm-private-source"
           failed=0
-          for test in subscription-admission-policy-contract subscription-network-usage-contract subscription-pool-contract subscription-pool-mariadb instagram-oauth-webhook-flow-regression social-channels-regression subscription-runtime-adapters-contract instagram-delete-otp-regression mcp-messenger-account-secure-draft-contract instagram-connection-health-smoke; do
+          for test in subscription-feature-gates-contract subscription-ai-feature-gates-contract subscription-flow-story-inbox-contract subscription-admission-policy-contract subscription-network-usage-contract subscription-pool-contract subscription-pool-mariadb instagram-oauth-webhook-flow-regression social-channels-regression subscription-runtime-adapters-contract instagram-delete-otp-regression mcp-messenger-account-secure-draft-contract instagram-connection-health-smoke; do
             if php8.3 "tests/$test.php" >"$RUNNER_TEMP/private-test.log" 2>&1 && grep -Eq '^PASS[ :]|^INSTAGRAM CONNECTION HEALTH SMOKE PASS$' "$RUNNER_TEMP/private-test.log"; then
               echo "PASS: $test"
             else
