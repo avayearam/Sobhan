@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      MSM_SHA: d5eac60ed859211a27155cfa091fad9575226280
+      MSM_SHA: ed772b65a7bf503d9ca5bfdcf8ba3c78ba560698
       MSM_BASE_SHA: f12400ee65f16c8dfb385b9a9105e7af921ea1b5
     steps:
       - name: Fetch exact private revision without persisting credentials
@@ -92,7 +92,7 @@ jobs:
           for filename,number in re.findall(r'thrown in [^\r\n]*?([a-zA-Z0-9_-]+\.php) on line (\d+)',log):
               if filename in ['subscription-admission-policy-contract.php','local-subscription-admission.php','local-subscription-network-usage.php','subscription-pool-mariadb.php','local-subscription-pool.php','subscription-pool-contract.php','subscription-network-usage-contract.php']:
                   print('Exception location: '+filename+':'+number)
-          for kind in ['TypeError','ValueError','ArgumentCountError','Error','RuntimeException','UnexpectedValueException','PDOException']:
+          for kind in ['TypeError','ValueError','ArgumentCountError','Error','RuntimeException','UnexpectedValueException','PDOException','DateMalformedStringException','DateException','DateError']:
               if re.search(r'Uncaught '+kind+r'\b',log): print('Exception class: '+kind)
           for marker in ['Undefined constant','Call to undefined function','Cannot redeclare','must be of type','Unsupported operand types','Undefined array key','Cannot access offset','Division by zero']:
               if marker in log: print('Diagnostic category: '+marker)
