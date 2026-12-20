@@ -1,0 +1,56 @@
+name: MSM integrated quota QA
+on:
+  push:
+    branches: [qa/storage-warning-integrated-20261220]
+permissions:
+  contents: read
+jobs:
+  quota:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: fixture_root
+          MARIADB_DATABASE: magic_storage_test_ci
+          MARIADB_USER: fixture
+          MARIADB_PASSWORD: fixture_pass
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      SITE_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+      SITE_REF: cd368ddbbeb0162a9f3bf68ec11398264bfc87de
+      MAGIC_STORAGE_TEST_DSN: "mysql:host=127.0.0.1;port=3307;dbname=magic_storage_test_ci;charset=utf8mb4"
+      MAGIC_STORAGE_TEST_USER: fixture
+      MAGIC_STORAGE_TEST_PASSWORD: fixture_pass
+    steps:
+      - name: Fetch pinned candidate
+        run: |
+          set -euo pipefail
+          test -n "$SITE_TOKEN"
+          auth=$(printf 'x-access-token:%s' "$SITE_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git init -q "$RUNNER_TEMP/msm-site"
+          cd "$RUNNER_TEMP/msm-site"
+          git -c "http.extraHeader=Authorization: Basic $auth" fetch -q --depth 1 https://github.com/avayearam/msm-site.git "$SITE_REF"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SITE_REF"
+      - name: PHP syntax and exact fixture regressions
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/msm-site"
+          for f in lib/local-storage-quota-rollout.php lib/local-storage-quota-usage.php lib/local-storage-quota.php lib/local-storage-upload-attribution.php api/flow-attachment-upload.php api/smart-direct-media-upload.php api/content-media-upload.php api/content-media-upload-chunk.php api/designer-upload.php lib/local-account360-profile-plus-v1462.php lib/local-notifications.php lib/local-subscription-quota-warnings.php lib/local-subscription-quota-warning-rollout.php tests/storage-quota-contract.php tests/storage-attribution-mariadb.php tests/storage-attribution-admin-scanner-fixture.php tests/subscription-quota-warning-contract.php; do
+            php -l "$f" > /dev/null 2>&1 || { echo "PHP syntax failed"; exit 1; }
+          done
+          echo "Changed PHP syntax 17/17 PASS"
+          for t in storage-quota-contract storage-attribution-mariadb subscription-quota-warning-contract subscription-release-scope-contract subscription-admission-policy-contract subscription-feature-gates-contract subscription-runtime-adapters-contract subscription-pool-contract subscription-ai-feature-gates-contract subscription-flow-story-inbox-contract messenger-publisher-chunk-upload-contract catalog-r95-storefront-uploader-i18n-contract; do
+            if ! php "tests/$t.php" > "$RUNNER_TEMP/test.log" 2>&1; then
+              echo "$t FAIL"
+              exit 1
+            fi
+            echo "$t PASS"
+          done
