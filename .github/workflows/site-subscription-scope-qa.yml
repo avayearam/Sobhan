@@ -1,0 +1,57 @@
+name: Site subscription scope QA
+on:
+  push:
+    branches: [qa/site-subscription-scope-20261220]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ${{ github.run_id }}-fixture-only-4f20bd10ae:Mz19
+          MARIADB_DATABASE: msm_subscription_ci_fixture
+        ports:
+          - 33317:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=3s --health-retries=15
+    env:
+      SITE_REVISION: ce782ac2f041fe30eb3456ed40603b568329e7ce
+      MSM_SUBSCRIPTION_FIXTURE: '1'
+      MSM_SUBSCRIPTION_FIXTURE_PASSWORD: ${{ github.run_id }}-fixture-only-4f20bd10ae:Mz19
+    steps:
+      - name: Fetch exact private site candidate
+        env:
+          MSM_SITE_READ_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$MSM_SITE_READ_TOKEN"
+          mkdir "$RUNNER_TEMP/site-ci"
+          cd "$RUNNER_TEMP/site-ci"
+          git init -q
+          auth="$(printf 'x-access-token:%s' "$MSM_SITE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          if ! git -c "http.extraHeader=Authorization: Basic $auth" fetch --quiet --depth=1 https://github.com/avayearam/msm-site.git "$SITE_REVISION" >"$RUNNER_TEMP/site-fetch.log" 2>&1; then
+            echo "Private site fetch failed"; exit 1
+          fi
+          unset auth MSM_SITE_READ_TOKEN
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SITE_REVISION"
+          echo "Exact candidate verified"
+      - name: PHP lint and regression
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/site-ci"
+          for f in lib/local-subscription-admission.php lib/local-subscription-feature-gates.php lib/local-subscription-pool.php lib/local-subscription-rollout.php tests/subscription-release-scope-contract.php; do
+            php -l "$f"
+          done
+          for f in subscription-release-scope-contract.php subscription-admission-policy-contract.php subscription-pool-contract.php subscription-feature-gates-contract.php subscription-runtime-adapters-contract.php subscription-ai-feature-gates-contract.php subscription-flow-story-inbox-contract.php subscription-network-usage-contract.php instagram-oauth-webhook-flow-regression.php subscription-pool-mariadb.php; do
+            if ! php "tests/$f" >"$RUNNER_TEMP/site-test.log" 2>&1; then
+              echo "FAIL $f"; exit 1
+            fi
+            echo "PASS $f"
+          done
+      - name: Clean private checkout and diagnostic files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/site-ci" "$RUNNER_TEMP/site-fetch.log" "$RUNNER_TEMP/site-test.log"
