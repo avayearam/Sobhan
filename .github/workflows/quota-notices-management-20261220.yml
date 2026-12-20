@@ -1,0 +1,52 @@
+name: MSM quota notices and continuity QA
+on:
+  push:
+    branches: [qa/quota-notices-management-20261220]
+permissions:
+  contents: read
+jobs:
+  exact-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch exact private candidate
+        env:
+          SITE_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          SITE_REF: 'de215262f67a25200d1de96f529a60ed9d1466ad'
+        run: |
+          set -euo pipefail
+          test -n "$SITE_TOKEN"
+          auth=$(printf 'x-access-token:%s' "$SITE_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git init -q "$RUNNER_TEMP/msm-site"
+          cd "$RUNNER_TEMP/msm-site"
+          git -c "http.extraHeader=Authorization: Basic $auth" fetch -q --depth 1 https://github.com/avayearam/msm-site.git "$SITE_REF" 2>"$RUNNER_TEMP/fetch-private.log"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SITE_REF"
+          echo "Exact candidate verified"
+      - name: PHP syntax and contract regression
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/msm-site"
+          for f in cron/msm-local-jobs.php lib/local-instagram-follower-monitor.php lib/local-notifications.php lib/local-subscription-admission.php lib/local-subscription-quota-warning-cycle.php lib/local-subscription-quota-warning-management.php lib/local-subscription-quota-warning-rollout.php lib/local-subscription-quota-warnings.php tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php lib/local-subscription-migration-preview.php tests/subscription-pool-mariadb.php; do
+            if ! php -l "$f" >"$RUNNER_TEMP/private-check.log" 2>&1; then echo "FAIL lint $f"; exit 1; fi
+            echo "PASS lint $f"
+          done
+          for f in tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-release-scope-contract.php tests/subscription-admission-policy-contract.php tests/subscription-feature-gates-contract.php tests/subscription-runtime-adapters-contract.php tests/subscription-pool-contract.php tests/storage-quota-contract.php; do
+            if ! php "$f" >"$RUNNER_TEMP/private-check.log" 2>&1; then echo "FAIL $f"; exit 1; fi
+            echo "PASS $f"
+          done
+      - name: Disposable real MariaDB fixture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/msm-site"
+          pw=$(openssl rand -hex 32)
+          echo "::add-mask::$pw"
+          docker run -d --name msm-quota-fixture -e MARIADB_ROOT_PASSWORD="$pw" -e MARIADB_DATABASE=msm_subscription_ci_fixture -p 127.0.0.1:33317:3306 mariadb:11 >/dev/null
+          trap 'docker rm -f msm-quota-fixture >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 50); do
+            if docker exec msm-quota-fixture mariadb -uroot -p"$pw" -e "SELECT 1" >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          if ! MSM_SUBSCRIPTION_FIXTURE=1 MSM_SUBSCRIPTION_FIXTURE_PASSWORD="$pw" php tests/subscription-pool-mariadb.php >"$RUNNER_TEMP/private-check.log" 2>&1; then echo "FAIL isolated MariaDB pool/readiness"; exit 1; fi
+          echo "PASS isolated MariaDB pool/readiness"
