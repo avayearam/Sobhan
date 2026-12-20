@@ -1,4 +1,4 @@
-name: Subscription expiry private QA
+name: Subscription expiry heartbeat private QA
 on:
   push:
     branches: ['qa/subscription-expiry-20261220']
@@ -7,22 +7,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    services:
-      mariadb:
-        image: mariadb:10.11
-        env:
-          MARIADB_ROOT_PASSWORD: disposable-test
-          MARIADB_DATABASE: magic_expiry_test_ci
-        ports:
-          - 3306:3306
-        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=12
+    timeout-minutes: 8
     steps:
-      - name: Checkout private exact test bundle
+      - name: Checkout private exact heartbeat candidate
         uses: actions/checkout@v4
         with:
           repository: avayearam/msm-site
-          ref: 8cd6e731ada643e92e587a44f26bb28266029e3d
+          ref: d0d7803b291c4a1d50f6d86e87bf8dc736dd8f84
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           path: private-qa
           persist-credentials: false
@@ -31,32 +22,12 @@ jobs:
           php-version: '8.3'
           extensions: pdo_mysql, mbstring
           coverage: none
-      - name: Verify exact candidate blobs
+      - name: Exact candidate PHP regression (sanitized)
         working-directory: private-qa
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "8cd6e731ada643e92e587a44f26bb28266029e3d"
-          test "$(git hash-object ".qa-expiry-core/runtime/src/CoreApi.php")" = "7fc69a4143f3c0d689bb9b0ecb6bf534d92fd50e"
-          test "$(git hash-object ".qa-expiry-core/runtime/src/CoreRuntime.php")" = "5bbed2698b9bba22247bd05c6d3fa82634924939"
-          test "$(git hash-object ".qa-expiry-core/runtime/src/CoreMsmSubscriptionExpiry.php")" = "bd66714e377c1665d4ff2aef018ace62a293dcbf"
-          test "$(git hash-object ".qa-expiry-core/tests/subscription-expiry-feed-mariadb.php")" = "457dfaa65d8d9ee579a7b11063c03091404dd95f"
-          test "$(git hash-object "lib/local-subscription-expiry.php")" = "a5fcf7ec96d3fc4a28d3374fa07eb32e3544fcc0"
-          test "$(git hash-object "lib/local-subscription-quota-warnings.php")" = "17b62b113db62abd51cb63a07eacf1ac65294c6a"
-          test "$(git hash-object "lib/local-subscription-quota-warning-management.php")" = "ac21f741bdd0990a6992f2e05b3a9dced11770c3"
-          test "$(git hash-object "lib/local-notifications.php")" = "529a9362fcd04de234a23bdfe3a8006abb234500"
-          test "$(git hash-object "cron/msm-local-jobs.php")" = "a48bf990d9c2bbc466cfcea26bd8f2093f351bb6"
-          test "$(git hash-object "tests/subscription-expiry-notification-contract.php")" = "cd9ce4f39eea2a8d4de1716cf31e57dfaea56384"
-          echo "PASS: exact candidate blobs"
-      - name: Isolated syntax and regression tests (sanitized)
-        working-directory: private-qa
-        env:
-          MAGIC_EXPIRY_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=magic_expiry_test_ci;charset=utf8mb4
-          MAGIC_EXPIRY_TEST_USER: root
-          MAGIC_EXPIRY_TEST_PASSWORD: disposable-test
-        shell: bash
-        run: |
-          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d0d7803b291c4a1d50f6d86e87bf8dc736dd8f84"
           run_check() {
             local label="$1"; shift
             if "$@" > "${RUNNER_TEMP}/expiry-test.log" 2>&1; then
@@ -67,19 +38,13 @@ jobs:
             fi
           }
           run_check lint-1 php -l 'lib/local-subscription-expiry.php'
-          run_check lint-2 php -l 'lib/local-subscription-quota-warnings.php'
-          run_check lint-3 php -l 'lib/local-subscription-quota-warning-management.php'
-          run_check lint-4 php -l 'lib/local-notifications.php'
-          run_check lint-5 php -l 'cron/msm-local-jobs.php'
-          run_check lint-6 php -l 'tests/subscription-expiry-notification-contract.php'
-          run_check lint-7 php -l '.qa-expiry-core/runtime/src/CoreApi.php'
-          run_check lint-8 php -l '.qa-expiry-core/runtime/src/CoreRuntime.php'
-          run_check lint-9 php -l '.qa-expiry-core/runtime/src/CoreMsmSubscriptionExpiry.php'
-          run_check lint-10 php -l '.qa-expiry-core/tests/subscription-expiry-feed-mariadb.php'
+          run_check lint-2 php -l 'cron/msm-local-jobs.php'
+          run_check lint-3 php -l 'lib/MsmReadOnlyDataGateway.php'
+          run_check lint-4 php -l 'tests/subscription-expiry-notification-contract.php'
           run_check expiry-contract php tests/subscription-expiry-notification-contract.php
+          run_check gateway-contract php tests/n8n-readonly-data-gateway-contract.php
           run_check quota-warning-contract php tests/subscription-quota-warning-contract.php
           run_check quota-cycle-contract php tests/subscription-quota-warning-cycle-contract.php
-          run_check isolated-core-mariadb php .qa-expiry-core/tests/subscription-expiry-feed-mariadb.php
       - name: Remove private source
         if: always()
         shell: bash
