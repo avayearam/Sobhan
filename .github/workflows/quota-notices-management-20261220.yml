@@ -12,7 +12,7 @@ jobs:
       - name: Fetch exact private candidate
         env:
           SITE_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
-          SITE_REF: 'de215262f67a25200d1de96f529a60ed9d1466ad'
+          SITE_REF: 'b0f30906887534da45bacff6254f8279484d8dcd'
         run: |
           set -euo pipefail
           test -n "$SITE_TOKEN"
