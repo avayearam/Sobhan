@@ -1,0 +1,54 @@
+name: Core subscription safety QA
+on:
+  push:
+    branches: [qa/core-subscription-safe-20261220]
+    paths: [.github/workflows/core-subscription-safe-qa.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CORE_REVISION: 4ac7ed9664ee6b291b4f375a2f11025b9ae729e4
+      CORE_PARENT: 96cd651d779f47bce9ee5f3d6a1a85eb9a76fa3e
+    steps:
+      - name: Fetch exact private Core candidate without logging credentials
+        env:
+          CORE_READ_TOKEN: ${{ secrets.CORE_READ_TOKEN }}
+          MSM_SITE_READ_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          token="${CORE_READ_TOKEN:-${MSM_SITE_READ_TOKEN:-}}"
+          if [ -z "$token" ]; then echo "No authorized private read token"; exit 1; fi
+          auth="$(printf 'x-access-token:%s' "$token" | base64 -w0)"
+          echo "::add-mask::$token"
+          echo "::add-mask::$auth"
+          git init -q "$RUNNER_TEMP/core-ci"
+          cd "$RUNNER_TEMP/core-ci"
+          if ! git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch -q --depth=2 https://github.com/avayearam/magics-core.git "$CORE_REVISION" >"$RUNNER_TEMP/fetch.log" 2>&1; then
+            echo "Private Core checkout not authorized or unavailable"; exit 1
+          fi
+          unset auth token CORE_READ_TOKEN MSM_SITE_READ_TOKEN
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CORE_REVISION"
+          test "$(git rev-parse HEAD^)" = "$CORE_PARENT"
+          echo "Exact candidate and parent verified."
+      - name: PHP syntax and safety regression tests
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/core-ci"
+          if ! command -v php >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq php-cli >/dev/null; fi
+          git diff --name-only -z HEAD^ HEAD | while IFS= read -r -d '' p; do
+            if [[ "$p" == *.php ]]; then
+              if ! php -l "$p" >"$RUNNER_TEMP/lint.log" 2>&1; then echo "FAIL lint: $p"; exit 1; fi
+              echo "PASS lint: $p"
+            fi
+          done
+          for p in tests/subscription-feature-semantic-delta.php tests/subscription-quota-policy-preview.php tests/management-data-subscription-catalog.php tests/core-billing-read-pagination-contract.php tests/core-management-read-contract.php; do
+            if php "$p" >"$RUNNER_TEMP/test.log" 2>&1; then echo "PASS: $p"; else echo "FAIL: $p"; exit 1; fi
+          done
+      - name: Remove private checkout and diagnostic files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/core-ci" "$RUNNER_TEMP/fetch.log" "$RUNNER_TEMP/lint.log" "$RUNNER_TEMP/test.log"
