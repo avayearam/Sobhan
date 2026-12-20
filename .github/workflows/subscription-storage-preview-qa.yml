@@ -1,0 +1,51 @@
+name: Subscription storage preview isolated QA
+on:
+  push:
+    branches:
+      - qa/subscription-storage-preview-20261220
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-test-only
+          MARIADB_DATABASE: magic_storage_test_ci
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: a9968c8785f96ac0420214a941bd0f0431318261
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          persist-credentials: false
+          path: candidate
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql
+          coverage: none
+      - name: Verify isolated candidate
+        working-directory: candidate
+        env:
+          MAGIC_STORAGE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=magic_storage_test_ci;charset=utf8mb4
+          MAGIC_STORAGE_TEST_USER: root
+          MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "a9968c8785f96ac0420214a941bd0f0431318261"
+          for f in lib/local-storage-quota-preview.php lib/MsmReadOnlyDataGateway.php lib/local-storage-quota-usage.php tests/storage-quota-preview-contract.php tests/storage-attribution-mariadb.php; do
+            if ! php -l "$f" >/tmp/qa-result 2>&1; then echo "FAIL syntax $f"; exit 1; fi
+            echo "PASS syntax $f"
+          done
+          for f in tests/storage-quota-contract.php tests/storage-quota-preview-contract.php tests/storage-attribution-mariadb.php tests/n8n-readonly-data-gateway-contract.php tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-expiry-notification-contract.php; do
+            if ! php "$f" >/tmp/qa-result 2>&1; then echo "FAIL contract $f"; exit 1; fi
+            echo "PASS contract $f"
+          done
+          rm -f /tmp/qa-result
