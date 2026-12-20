@@ -1,0 +1,44 @@
+name: MSM storage admission QA
+on:
+  push:
+    branches: [qa/site-storage-20261220]
+permissions:
+  contents: read
+jobs:
+  storage-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_TOKEN: ${{ secrets.MSM_SITE_READ_TOKEN }}
+      SITE_REF: 876f6799b9dc90c07e988d84cfbf361971c57964
+    steps:
+      - name: Fetch exact private candidate without exposing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SITE_TOKEN"
+          auth=$(printf 'x-access-token:%s' "$SITE_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git init -q "$RUNNER_TEMP/msm-site"
+          cd "$RUNNER_TEMP/msm-site"
+          git -c "http.extraHeader=Authorization: Basic $auth" fetch -q --depth 1 https://github.com/avayearam/msm-site.git "$SITE_REF"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SITE_REF"
+          echo "Exact candidate verified"
+      - name: Check syntax and isolated quota and subscription regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/msm-site"
+          php -v | head -1
+          for f in lib/local-storage-quota-rollout.php lib/local-storage-quota-usage.php lib/local-storage-quota.php api/flow-attachment-upload.php api/smart-direct-media-upload.php tests/storage-quota-contract.php; do
+            php -l "$f" > /dev/null 2>&1 || { echo "PHP syntax failed"; exit 1; }
+          done
+          echo "Changed PHP syntax 6/6 PASS"
+          for t in storage-quota-contract subscription-release-scope-contract subscription-admission-policy-contract subscription-feature-gates-contract subscription-runtime-adapters-contract subscription-pool-contract messenger-publisher-chunk-upload-contract catalog-r95-storefront-uploader-i18n-contract; do
+            if ! php "tests/$t.php" > "$RUNNER_TEMP/test.log" 2>&1; then
+              echo "$t FAIL"
+              exit 1
+            fi
+            echo "$t PASS"
+          done
