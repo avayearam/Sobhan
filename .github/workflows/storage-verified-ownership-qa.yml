@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: avayearam/msm-site
-          ref: fee8f293177faecc40fbb4d976edb035dbce8886
+          ref: 0a17addc77e5ae8babd1dfe7eb46589a200710a2
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           persist-credentials: false
           path: candidate
@@ -37,8 +37,8 @@ jobs:
           MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "fee8f293177faecc40fbb4d976edb035dbce8886"
-          for f in lib/local-storage-quota-usage.php lib/local-storage-upload-attribution.php lib/local-storage-quota-rollout.php lib/local-subscription-storage-snapshot.php lib/local-subscription-quota-warning-cycle.php lib/local-subscription-flow-usage-rollout.php lib/local-subscription-quota-warnings.php lib/local-subscription-quota-warning-management.php lib/local-storage-quota-preview.php tests/storage-quota-contract.php tests/storage-attribution-mariadb.php tests/storage-quota-preview-contract.php tests/subscription-usage-mariadb.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-quota-warning-contract.php api/smart-studio.php story-studio-app/story-projects-pm12.php api/flow-attachment-upload.php api/smart-direct-media-upload.php mcp/src/EmailAttachmentUpload.php mcp/src/FlowMediaUpload.php tests/mcp-flow-media-upload-smoke.php; do
+          test "$(git rev-parse HEAD)" = "0a17addc77e5ae8babd1dfe7eb46589a200710a2"
+          for f in lib/local-storage-quota-usage.php lib/local-storage-upload-attribution.php lib/local-storage-quota-rollout.php lib/local-subscription-storage-snapshot.php lib/local-subscription-quota-warning-cycle.php lib/local-subscription-flow-usage-rollout.php lib/local-subscription-quota-warnings.php lib/local-subscription-quota-warning-management.php lib/local-storage-quota-preview.php tests/storage-quota-contract.php tests/storage-attribution-mariadb.php tests/storage-quota-preview-contract.php tests/subscription-usage-mariadb.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-quota-warning-contract.php api/smart-studio.php story-studio-app/story-projects-pm12.php api/flow-attachment-upload.php api/smart-direct-media-upload.php mcp/src/EmailAttachmentUpload.php mcp/src/FlowMediaUpload.php tests/mcp-flow-media-upload-smoke.php tests/smart-studio-reference-upload-regression.php; do
             if ! php -l "$f" >/tmp/qa-result 2>&1; then echo "FAIL syntax $f"; exit 1; fi
             echo "PASS syntax $f"
           done
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: avayearam/msm-site
-          ref: fee8f293177faecc40fbb4d976edb035dbce8886
+          ref: 0a17addc77e5ae8babd1dfe7eb46589a200710a2
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           persist-credentials: false
           path: candidate
@@ -85,7 +85,7 @@ jobs:
           MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "fee8f293177faecc40fbb4d976edb035dbce8886"
+          test "$(git rev-parse HEAD)" = "0a17addc77e5ae8babd1dfe7eb46589a200710a2"
           if ! php tests/storage-attribution-mariadb.php >/tmp/qa-result 2>&1; then
               echo "FAIL storage attribution MariaDB"
               grep -oE 'RuntimeException: (FAIL )?[A-Za-z0-9 _.-]{1,120}|FAIL: [A-Za-z0-9 _.-]{1,100}|Call to undefined function [A-Za-z0-9_]+|SQLSTATE\[[A-Z0-9]+\]|TypeError: [A-Za-z0-9 _.-]{1,80}|PHP (Fatal|Parse) error|Uncaught [A-Za-z0-9_]+' /tmp/qa-result | head -5 || true
