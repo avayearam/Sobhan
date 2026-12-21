@@ -1,0 +1,85 @@
+name: Subscription flow and storage usage QA
+on:
+  push:
+    branches: [qa/subscription-flow-usage-20261221]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-test-only
+          MARIADB_DATABASE: magic_storage_test_usage_ci
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: b1dceb77e88e7dd1129a39331835f81bdee478ed
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          persist-credentials: false
+          path: candidate
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl, gd
+          coverage: none
+      - name: Verify exact candidate
+        working-directory: candidate
+        env:
+          MAGIC_STORAGE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=magic_storage_test_usage_ci;charset=utf8mb4
+          MAGIC_STORAGE_TEST_USER: root
+          MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "b1dceb77e88e7dd1129a39331835f81bdee478ed"
+          for f in lib/local-subscription-quota-warnings.php lib/local-subscription-quota-warning-management.php lib/local-subscription-feature-gates.php lib/local-smart-automation.php tests/subscription-flow-story-inbox-contract.php lib/local-subscription-flow-usage-rollout.php lib/local-subscription-flow-usage.php lib/local-subscription-storage-snapshot.php lib/local-subscription-usage-schema-migration.php lib/local-smart-automation-runtime.php lib/local-subscription-quota-warning-cycle.php cron/msm-local-jobs.php lib/local-storage-quota-preview.php tests/subscription-feature-gates-contract.php tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-usage-mariadb.php; do
+            if ! php -l "$f" >/tmp/qa-result 2>&1; then echo "FAIL syntax $f"; exit 1; fi
+            echo "PASS syntax $f"
+          done
+          for f in tests/subscription-usage-mariadb.php tests/subscription-flow-story-inbox-contract.php tests/subscription-feature-gates-contract.php tests/subscription-release-scope-contract.php tests/subscription-admission-policy-contract.php tests/subscription-runtime-adapters-contract.php tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-expiry-notification-contract.php tests/storage-quota-contract.php tests/storage-quota-preview-contract.php tests/n8n-readonly-data-gateway-contract.php tests/mcp-messenger-publisher-contract.php; do
+            if ! php "$f" >/tmp/qa-result 2>&1; then
+              echo "FAIL contract $f"
+              grep -oE 'RuntimeException: (FAIL )?[A-Za-z0-9 _.-]{1,100}|FAIL: [A-Za-z0-9 _.-]{1,100}' /tmp/qa-result | head -1 || true
+              exit 1
+            fi
+            echo "PASS contract $f"
+          done
+      - name: Clean private checkout
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/candidate" /tmp/qa-result
+  runtime:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: b1dceb77e88e7dd1129a39331835f81bdee478ed
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          persist-credentials: false
+          path: candidate
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl, gd
+          coverage: none
+      - name: Global execution runtime regression
+        working-directory: candidate
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "b1dceb77e88e7dd1129a39331835f81bdee478ed"
+          if ! php tests/global-flow-execution-policy-regression.php >/tmp/qa-result 2>&1; then
+            echo "FAIL global flow runtime regression"
+            grep -oE 'RuntimeException: (FAIL )?[A-Za-z0-9 _.-]{1,100}|FAIL: [A-Za-z0-9 _.-]{1,100}' /tmp/qa-result | head -1 || true
+            exit 1
+          fi
+          echo "PASS global flow runtime regression"
+      - name: Clean private checkout
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/candidate" /tmp/qa-result
