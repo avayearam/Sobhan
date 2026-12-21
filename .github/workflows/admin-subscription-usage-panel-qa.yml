@@ -1,0 +1,46 @@
+name: Admin subscription usage panel isolated QA
+on:
+  push:
+    branches: [qa/admin-subscription-usage-panel-20261221]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact private Admin candidate
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-admin
+          ref: 1d1c610512d1d21b11b453d91fac9ff58c8b288e
+          token: ${{ secrets.MSM_ADMIN_READ_TOKEN || secrets.MSM_SITE_READ_TOKEN }}
+          path: admin
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Checkout exact private Site dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: 4b22bd4d9e18b5aaa7091cff52f6bcbbdaf3a799
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          path: site
+          persist-credentials: false
+      - name: Verify exact candidate, syntax and isolated contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C admin rev-parse HEAD)" = "1d1c610512d1d21b11b453d91fac9ff58c8b288e"
+          test "$(git -C site rev-parse HEAD)" = "4b22bd4d9e18b5aaa7091cff52f6bcbbdaf3a799"
+          test "$(git -C admin rev-parse HEAD^)" = "f5ba0c860252b32882acea38987be411c756a0ed"
+          expected="$(printf '%s\n' api/usage-intelligence.php assets/js/usage-intelligence.js assets/css/usage-intelligence.css views/usage-intelligence.php lib/usage-subscription-quotas.php tests/usage-subscription-quotas-contract.php | sort)"
+          test "$(git -C admin diff --name-only HEAD^ HEAD | sort)" = "$expected"
+          php -v | head -1
+          cd admin
+          php -l api/usage-intelligence.php
+          php -l views/usage-intelligence.php
+          php -l lib/usage-subscription-quotas.php
+          php -l tests/usage-subscription-quotas-contract.php
+          node --check assets/js/usage-intelligence.js
+          MSM_SITE_ROOT="$GITHUB_WORKSPACE/site" php tests/usage-subscription-quotas-contract.php
+          php tests/usage-intelligence-contract.php
