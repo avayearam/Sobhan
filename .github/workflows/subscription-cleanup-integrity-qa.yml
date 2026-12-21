@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: avayearam/msm-site
-          ref: 21c620e0b4d2d185fba96c8024d0eb93ac5dc6a6
+          ref: 5aab9c12285add72c95926be1da7cbd6f9025bea
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           persist-credentials: false
           path: candidate
@@ -37,8 +37,8 @@ jobs:
           MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "21c620e0b4d2d185fba96c8024d0eb93ac5dc6a6"
-          for f in lib/local-subscription-storage-snapshot.php lib/local-subscription-flow-usage.php lib/local-smart-direct.php lib/local-telegram-social.php lib/local-messenger-social.php lib/local-smart-automation-webhook-storage.php lib/local-users-social.php tests/subscription-usage-mariadb.php; do
+          test "$(git rev-parse HEAD)" = "5aab9c12285add72c95926be1da7cbd6f9025bea"
+          for f in lib/local-subscription-storage-snapshot.php lib/local-subscription-flow-usage.php lib/local-smart-direct.php lib/local-telegram-social.php lib/local-messenger-social.php lib/local-smart-automation-webhook-storage.php lib/local-users-social.php tests/subscription-usage-mariadb.php tests/messenger-flow-duplicate-regression.php; do
             php -l "$f"
           done
           for f in tests/subscription-usage-mariadb.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-quota-warning-contract.php tests/subscription-feature-gates-contract.php tests/subscription-release-scope-contract.php tests/subscription-runtime-adapters-contract.php tests/instagram-delete-otp-regression.php tests/telegram-secretary-flow-compat-regression.php tests/messenger-flow-duplicate-regression.php tests/smart-automation-webhook-native-runtime-regression.php; do
