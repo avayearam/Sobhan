@@ -88,6 +88,15 @@ jobs:
           test "$(git rev-parse HEAD)" = "6088b75533cec55aaec515c6de06116fd8d16d24"
           if ! php tests/global-flow-execution-policy-regression.php >/tmp/qa-result 2>&1; then
             echo "FAIL global flow runtime regression"
+            grep -E '^PASS [A-Za-z0-9 _.-]+            grep -oE 'RuntimeException: (FAIL )?[A-Za-z0-9 _.-]{1,100}|FAIL: [A-Za-z0-9 _.-]{1,100}|Call to undefined function [A-Za-z0-9_]+|SQLSTATE\[[A-Z0-9]+\]|TypeError: [A-Za-z0-9 _.-]{1,80}|Failed opening required' /tmp/qa-result | head -1 || true
+            exit 1
+          fi
+          echo "PASS global flow runtime regression"
+      - name: Clean private checkout
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/candidate" /tmp/qa-result
+ /tmp/qa-result | tail -5 || true
+            grep -oE 'Uncaught [A-Za-z0-9_]+|PHP (Fatal|Parse) error|syntax error, unexpected [A-Za-z0-9_]+|on line [0-9]+|global-flow-execution-policy-regression.php\([0-9]+\)|eval\(\)\x27d code:[0-9]+' /tmp/qa-result | tail -12 || true
             grep -oE 'RuntimeException: (FAIL )?[A-Za-z0-9 _.-]{1,100}|FAIL: [A-Za-z0-9 _.-]{1,100}|Call to undefined function [A-Za-z0-9_]+|SQLSTATE\[[A-Z0-9]+\]|TypeError: [A-Za-z0-9 _.-]{1,80}|Failed opening required' /tmp/qa-result | head -1 || true
             exit 1
           fi
