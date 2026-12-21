@@ -1,0 +1,54 @@
+name: Storage coverage isolated QA
+on:
+  push:
+    branches: [qa/storage-coverage-fix-20261221]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-test-only
+          MARIADB_DATABASE: magic_storage_test_ci
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: 8e188502b7a09d31df87987b6ec2aa85a960c96e
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 2
+          path: candidate
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl, gd
+          coverage: none
+      - name: Verify isolated candidate
+        working-directory: candidate
+        env:
+          MAGIC_STORAGE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=magic_storage_test_ci;charset=utf8mb4
+          MAGIC_STORAGE_TEST_USER: root
+          MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "8e188502b7a09d31df87987b6ec2aa85a960c96e"
+          test "$(git rev-parse HEAD^)" = "0b921fbda372b01399bbf68b20e8dfd4057836dd"
+          test "$(sha256sum tests/qa-admin-usage-intelligence.php | cut -d' ' -f1)" = "b18528eac1a501c8189a5ad2449ef94472199a2e56a53ae228f61db3f17dceef"
+          for f in lib/local-storage-quota-usage.php mcp/src/MessengerPublisher.php tests/storage-attribution-admin-scanner-fixture.php tests/storage-attribution-mariadb.php tests/qa-admin-usage-intelligence.php; do
+            if ! php -l "$f" >/tmp/qa-result 2>&1; then echo "FAIL syntax $f"; exit 1; fi
+            echo "PASS syntax $f"
+          done
+          for f in tests/storage-attribution-mariadb.php tests/storage-quota-contract.php tests/storage-quota-preview-contract.php tests/n8n-readonly-data-gateway-contract.php tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-expiry-notification-contract.php tests/mcp-messenger-publisher-contract.php tests/messenger-publisher-chunk-upload-contract.php; do
+            if ! php "$f" >/tmp/qa-result 2>&1; then echo "FAIL contract $f"; exit 1; fi
+            echo "PASS contract $f"
+          done
+      - name: Clean private checkout
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/candidate" /tmp/qa-result
