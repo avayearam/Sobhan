@@ -35,8 +35,11 @@ jobs:
           MAGIC_STORAGE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=magic_storage_test_usage_ci;charset=utf8mb4
           MAGIC_STORAGE_TEST_USER: root
           MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
+          WEBHOOK_QA_DSN: mysql:host=127.0.0.1;port=3306;dbname=webhook_qa;charset=utf8mb4
+          WEBHOOK_QA_PASSWORD: disposable-test-only
         run: |
           set -eu
+          php -r '$db=new PDO("mysql:host=127.0.0.1;port=3306","root",getenv("WEBHOOK_QA_PASSWORD"));$db->exec("CREATE DATABASE IF NOT EXISTS webhook_qa");'
           test "$(git rev-parse HEAD)" = "5aab9c12285add72c95926be1da7cbd6f9025bea"
           for f in lib/local-subscription-storage-snapshot.php lib/local-subscription-flow-usage.php lib/local-smart-direct.php lib/local-telegram-social.php lib/local-messenger-social.php lib/local-smart-automation-webhook-storage.php lib/local-users-social.php tests/subscription-usage-mariadb.php tests/messenger-flow-duplicate-regression.php; do
             php -l "$f"
@@ -44,7 +47,7 @@ jobs:
           for f in tests/subscription-usage-mariadb.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-quota-warning-contract.php tests/subscription-feature-gates-contract.php tests/subscription-release-scope-contract.php tests/subscription-runtime-adapters-contract.php tests/instagram-delete-otp-regression.php tests/telegram-secretary-flow-compat-regression.php tests/messenger-flow-duplicate-regression.php tests/smart-automation-webhook-native-runtime-regression.php; do
             if ! php "$f" >/tmp/qa-result 2>&1; then
               echo "FAIL contract $f"
-              grep -oE 'RuntimeException: (FAIL )?[A-Za-z0-9 _.-]{1,120}|FAIL: [A-Za-z0-9 _.-]{1,100}|Call to undefined function [A-Za-z0-9_]+|SQLSTATE\[[A-Z0-9]+\]|TypeError: [A-Za-z0-9 _.-]{1,80}|PHP (Fatal|Parse) error|Uncaught [A-Za-z0-9_]+' /tmp/qa-result | head -5 || true
+              grep -oE 'RuntimeException: (FAIL )?[A-Za-z0-9 _.-]{1,120}|RuntimeException: [A-Za-z0-9_]+|FAIL: [A-Za-z0-9 _.-]{1,100}|Call to undefined function [A-Za-z0-9_]+|SQLSTATE\[[A-Z0-9]+\]|TypeError: [A-Za-z0-9 _.-]{1,80}|PHP (Fatal|Parse) error|Uncaught [A-Za-z0-9_]+' /tmp/qa-result | head -5 || true
               exit 1
             fi
             echo "PASS contract $f"
