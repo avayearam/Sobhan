@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: avayearam/msm-site
-          ref: 8e188502b7a09d31df87987b6ec2aa85a960c96e
+          ref: dcc0aa9f1dd569482cc6ad7c2130c0f66b1e3a13
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 2
@@ -38,15 +38,15 @@ jobs:
           MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "8e188502b7a09d31df87987b6ec2aa85a960c96e"
-          test "$(git rev-parse HEAD^)" = "0b921fbda372b01399bbf68b20e8dfd4057836dd"
+          test "$(git rev-parse HEAD)" = "dcc0aa9f1dd569482cc6ad7c2130c0f66b1e3a13"
+          test "$(git rev-parse HEAD^)" = "78486b1857278ed775346ed60a7f8af69ee223e0"
           test "$(sha256sum tests/qa-admin-usage-intelligence.php | cut -d' ' -f1)" = "b18528eac1a501c8189a5ad2449ef94472199a2e56a53ae228f61db3f17dceef"
-          for f in lib/local-storage-quota-usage.php mcp/src/MessengerPublisher.php tests/storage-attribution-admin-scanner-fixture.php tests/storage-attribution-mariadb.php tests/qa-admin-usage-intelligence.php; do
+          for f in lib/local-storage-quota-usage.php mcp/src/MessengerPublisher.php tests/storage-attribution-admin-scanner-fixture.php tests/storage-attribution-mariadb.php tests/qa-admin-usage-intelligence.php tests/mcp-messenger-publisher-contract.php; do
             if ! php -l "$f" >/tmp/qa-result 2>&1; then echo "FAIL syntax $f"; exit 1; fi
             echo "PASS syntax $f"
           done
           for f in tests/storage-attribution-mariadb.php tests/storage-quota-contract.php tests/storage-quota-preview-contract.php tests/n8n-readonly-data-gateway-contract.php tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-expiry-notification-contract.php tests/mcp-messenger-publisher-contract.php tests/messenger-publisher-chunk-upload-contract.php; do
-            if ! php "$f" >/tmp/qa-result 2>&1; then echo "FAIL contract $f"; exit 1; fi
+            if ! php "$f" >/tmp/qa-result 2>&1; then echo "FAIL contract $f"; if [ "$f" = "tests/mcp-messenger-publisher-contract.php" ]; then grep -oE 'RuntimeException: FAIL [A-Za-z0-9 _.-]{1,100}' /tmp/qa-result | head -1 || true; fi; exit 1; fi
             echo "PASS contract $f"
           done
       - name: Clean private checkout
