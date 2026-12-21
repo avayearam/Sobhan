@@ -1,0 +1,54 @@
+name: Storage ledger CLI migration isolated QA
+on:
+  push:
+    branches:
+      - qa/storage-ledger-cli-migration-20261221
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-test-only
+          MARIADB_DATABASE: magic_storage_test_ci
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: avayearam/msm-site
+          ref: 46a8664da5ac80d4e778c3a8c29dda176c4fa008
+          token: ${{ secrets.MSM_SITE_READ_TOKEN }}
+          persist-credentials: false
+          path: candidate
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql
+          coverage: none
+      - name: Verify isolated candidate
+        working-directory: candidate
+        env:
+          MAGIC_STORAGE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=magic_storage_test_ci;charset=utf8mb4
+          MAGIC_STORAGE_TEST_USER: root
+          MAGIC_STORAGE_TEST_PASSWORD: disposable-test-only
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "46a8664da5ac80d4e778c3a8c29dda176c4fa008"
+          for f in cron/msm-local-jobs.php lib/local-storage-schema-migration.php tests/storage-attribution-mariadb.php; do
+            if ! php -l "$f" >/tmp/qa-result 2>&1; then echo "FAIL syntax $f"; exit 1; fi
+            echo "PASS syntax $f"
+          done
+          for f in tests/storage-attribution-mariadb.php tests/storage-quota-contract.php tests/storage-quota-preview-contract.php tests/n8n-readonly-data-gateway-contract.php tests/subscription-quota-warning-contract.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-expiry-notification-contract.php; do
+            if ! php "$f" >/tmp/qa-result 2>&1; then echo "FAIL contract $f"; exit 1; fi
+            echo "PASS contract $f"
+          done
+          rm -f /tmp/qa-result
+      - name: Clean private checkout
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/candidate" /tmp/qa-result
