@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: avayearam/msm-site
-          ref: c6d824da5f1420927a75c6e910b47ffbf02d914f
+          ref: ccd40b7118bab55ec4b67fb92af7b0608a266acd
           token: ${{ secrets.MSM_SITE_READ_TOKEN }}
           persist-credentials: false
           path: candidate
@@ -40,8 +40,8 @@ jobs:
         run: |
           set -eu
           php -r '$db=new PDO("mysql:host=127.0.0.1;port=3306","root",getenv("WEBHOOK_QA_PASSWORD"));$db->exec("CREATE DATABASE IF NOT EXISTS webhook_qa");'
-          test "$(git rev-parse HEAD)" = "c6d824da5f1420927a75c6e910b47ffbf02d914f"
-          for f in lib/local-subscription-rollout.php lib/local-subscription-flow-usage-rollout.php lib/local-instagram-follower-admission.php lib/local-storage-quota-rollout.php lib/local-storage-quota.php lib/local-subscription-storage-snapshot.php lib/local-subscription-quota-warnings.php lib/local-storage-quota-preview.php api/content-media-upload.php api/content-media-upload-chunk.php api/designer-upload.php api/flow-attachment-upload.php api/smart-direct-media-upload.php index.php lib/local-storage-upload-attribution.php api/communication-media-send.php story-studio-app/story-projects.php story-studio-app/story-projects-pm12.php tests/subscription-feature-gates-contract.php tests/subscription-release-scope-contract.php tests/storage-quota-contract.php tests/subscription-quota-warning-contract.php tests/subscription-usage-mariadb.php tests/subscription-final-global-contract.php; do
+          test "$(git rev-parse HEAD)" = "ccd40b7118bab55ec4b67fb92af7b0608a266acd"
+          for f in lib/local-subscription-rollout.php lib/local-subscription-flow-usage-rollout.php lib/local-instagram-follower-admission.php lib/local-storage-quota-rollout.php lib/local-storage-quota.php lib/local-subscription-storage-snapshot.php lib/local-subscription-quota-warnings.php lib/local-storage-quota-preview.php api/content-media-upload.php api/content-media-upload-chunk.php api/designer-upload.php api/flow-attachment-upload.php api/smart-direct-media-upload.php index.php lib/local-storage-upload-attribution.php api/communication-media-send.php story-studio-app/story-projects.php story-studio-app/story-projects-pm12.php tests/subscription-feature-gates-contract.php tests/subscription-release-scope-contract.php tests/storage-quota-contract.php tests/subscription-quota-warning-contract.php tests/subscription-usage-mariadb.php tests/subscription-final-global-contract.php tests/subscription-quota-warning-cycle-contract.php; do
             php -l "$f"
           done
           for f in tests/subscription-final-global-contract.php tests/storage-quota-contract.php tests/subscription-admission-policy-contract.php tests/subscription-usage-mariadb.php tests/subscription-quota-warning-cycle-contract.php tests/subscription-quota-warning-contract.php tests/subscription-feature-gates-contract.php tests/subscription-release-scope-contract.php tests/subscription-runtime-adapters-contract.php tests/instagram-delete-otp-regression.php tests/telegram-secretary-flow-compat-regression.php tests/messenger-flow-duplicate-regression.php tests/smart-automation-webhook-native-runtime-regression.php; do
