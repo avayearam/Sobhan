@@ -1,0 +1,24 @@
+name: Synthetic receipt arithmetic QA
+on:
+  push:
+    branches: ['qa/receipt-arithmetic-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  decimal-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2-cli', '8.4-cli']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate independent Decimal reference cases
+        run: python3 qa/receipt-arithmetic/reference_cases.py > /tmp/receipt_cases.jsonl
+      - name: PHP syntax and 25000 exact comparisons
+        run: |
+          docker run --rm -v "$PWD/qa:/qa:ro" php:${{ matrix.php }} php -l /qa/receipt-arithmetic/ExactJson.php
+          docker run --rm -v "$PWD/qa:/qa:ro" php:${{ matrix.php }} php -l /qa/receipt-arithmetic/NativeMoney.php
+          docker run --rm -i -v "$PWD/qa:/qa:ro" php:${{ matrix.php }} php /qa/receipt-arithmetic/receipt_qa.php < /tmp/receipt_cases.jsonl

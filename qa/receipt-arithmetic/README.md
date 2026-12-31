@@ -1,0 +1,1 @@
+Standalone synthetic QA for exact JSON number lexemes and decimal currency conversion. All inputs are generated, no real data, private application source, provider credentials or network calls. The arithmetic core is the earlier public standalone QA math fixture. New test helper names are generic. This is not a production settlement test.
