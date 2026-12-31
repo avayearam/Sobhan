@@ -22,7 +22,7 @@ jobs:
           MARIADB_USER: qa_fixture
           MARIADB_PASSWORD: ephemeral-local-fixture-only
         ports:
-          - 3306/tcp
+          - "3307:3306"
         options: >-
           --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 10s
@@ -30,7 +30,7 @@ jobs:
           --health-retries 10
     env:
       MAGIC_AI_V2_TEST_ALLOW: 'YES'
-      MAGIC_AI_V2_STAGING_DSN: mysql:host=127.0.0.1;port=${{ job.services.mariadb.ports[3306] }};dbname=magic_ai_v2_test_ci;charset=utf8mb4
+      MAGIC_AI_V2_STAGING_DSN: mysql:host=127.0.0.1;port=3307;dbname=magic_ai_v2_test_ci;charset=utf8mb4
       MAGIC_AI_V2_STAGING_USER: qa_fixture
       MAGIC_AI_V2_STAGING_PASSWORD: ephemeral-local-fixture-only
     steps:
