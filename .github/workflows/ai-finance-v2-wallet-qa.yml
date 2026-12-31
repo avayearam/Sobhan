@@ -1,0 +1,60 @@
+name: AI Finance V2 Wallet Escrow QA
+on:
+  push:
+    branches: [qa/ai-finance-v2-wallet-20261231]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: PHP 8.2 / MariaDB ${{ matrix.mariadb }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mariadb: ['10.11','11.4']
+    services:
+      mariadb:
+        image: mariadb:${{ matrix.mariadb }}
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-root-fixture-only
+          MARIADB_DATABASE: magic_ai_v2_test_wallet
+          MARIADB_USER: qa_fixture
+          MARIADB_PASSWORD: disposable-local-fixture-only
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MAGIC_AI_V2_WALLET_TEST_ALLOW: 'YES'
+      MAGIC_AI_V2_STAGING_DSN: mysql:host=127.0.0.1;port=3307;dbname=magic_ai_v2_test_wallet;charset=utf8mb4
+      MAGIC_AI_V2_STAGING_USER: qa_fixture
+      MAGIC_AI_V2_STAGING_PASSWORD: disposable-local-fixture-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql
+          coverage: none
+      - name: Verify PHP syntax and exact candidate bytes
+        working-directory: qa/ai-finance-v2-wallet
+        run: |
+          set -euo pipefail
+          php -v | head -n 1
+          sha256sum --check SHA256SUMS
+          for file in runtime/src/*.php tests/*.php; do php -l "$file"; done
+      - name: Regression of exact decimal and independent reference checks
+        working-directory: qa/ai-finance-v2-wallet
+        run: |
+          set -euo pipefail
+          php tests/core-ai-settlement-v2-math.php
+          python3 tests/reference-shadow-invariants.py
+      - name: Real isolated MariaDB fractional escrow and legacy ledger integration
+        working-directory: qa/ai-finance-v2-wallet
+        run: php tests/core-ai-settlement-v2-wallet-escrow-mariadb.php
