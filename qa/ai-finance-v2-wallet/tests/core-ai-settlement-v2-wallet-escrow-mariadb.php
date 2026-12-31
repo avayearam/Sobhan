@@ -51,7 +51,7 @@ function quote(CoreAiSettlementV2ShadowStore $store,string $request,string $subj
     $q['quote_fingerprint']=$store->recordQuote($q)['quote_fingerprint'];
     return $q;
 }
-function receipt(CoreAiSettlementV2ShadowStore $store,array $q,string $irt): string {
+function receipt(CoreAiSettlementV2ShadowStore $store,array $q,string $irt,bool $backdated=false): string {
     $hash=hash('sha256','evidence:'.$q['request_key']);
     $now=new DateTimeImmutable('now',new DateTimeZone('UTC'));
     $store->recordSettledReceipt([
@@ -59,7 +59,7 @@ function receipt(CoreAiSettlementV2ShadowStore $store,array $q,string $irt): str
         'quote_fingerprint'=>$q['quote_fingerprint'],'provider_account_ref_hash'=>$q['provider_account_ref_hash'],
         'provider_receipt_ref_hash'=>hash('sha256','receipt:'.$q['request_key']),'evidence_hash'=>$hash,
         'evidence_source'=>'settled','provider_cost_irt'=>$irt,
-        'provider_settled_at'=>$now->format('Y-m-d H:i:s.v'),'observed_at'=>$now->format('Y-m-d H:i:s.v'),
+        'provider_settled_at'=>($backdated?$now->modify('-5 seconds'):$now)->format('Y-m-d H:i:s.v'),'observed_at'=>$now->format('Y-m-d H:i:s.v'),
     ]);
     return $hash;
 }
@@ -147,7 +147,7 @@ applySql($db,__DIR__.'/fixtures/ai-v2-escrow-legacy.sql');
 $db->exec("INSERT INTO applications(id,code) VALUES(1,'magic_ai'),(2,'msm_site')");
 $db->exec("INSERT INTO products(id,code) VALUES(1,'magic_ai'),(2,'msm')");
 $db->exec("INSERT INTO credit_assets(id,code) VALUES(1,'MAGIC')");
-$owner=str_repeat('A',26);$other=str_repeat('B',26);$merged=str_repeat('C',26);$race=str_repeat('D',26);$poor=str_repeat('E',26);$cross=str_repeat('F',26);$mismatch=str_repeat('G',26);$finalRace=str_repeat('H',26);
+$owner=str_repeat('A',26);$other=str_repeat('B',26);$merged=str_repeat('C',26);$race=str_repeat('D',26);$poor=str_repeat('E',26);$cross=str_repeat('F',26);$mismatch=str_repeat('G',26);$finalRace=str_repeat('H',26);$legacyRace=str_repeat('I',26);
 seed($db,1,$owner,10,8,5); // primary: 10 AI + 8 MSM, 5 of MSM reserved
 seed($db,2,$other,10,0,9); // historic MSM reserve exceeds MSM bucket: strict gate rejects inconsistent funding
 seed($db,3,$merged,2,0,0,'merged',1);
@@ -160,6 +160,7 @@ $db->exec("INSERT INTO wallet_entries(transaction_id,wallet_id,asset_id,directio
 seed($db,7,$mismatch,5,0,0);
 $db->exec('UPDATE wallets SET balance=6 WHERE id=7'); // synthetic direct inconsistency, not an actual prod write
 seed($db,8,$finalRace,5,0,0);
+seed($db,9,$legacyRace,5,4,2);
 $legacyBefore=state($db);
 $migrations=['2026-12-31-ai-settlement-v2-shadow.sql','2026-12-31-ai-settlement-v2-wallet-escrow.sql'];
 foreach ([1,2] as $pass) foreach ($migrations as $migration) applySql($db,__DIR__.'/../migrations/'.$migration);
@@ -230,6 +231,37 @@ $bad=quote($store,requestKey('historical-cross-product'),$cross,500);
 rejects($db,fn()=>$escrow->reserve($bad['request_key'],$cross),'historical cross-product spending excluded from activation','ai_v2_ledger_historical_cross_product');
 $bad=quote($store,requestKey('balance-mismatch'),$mismatch,500);
 rejects($db,fn()=>$escrow->reserve($bad['request_key'],$mismatch),'ledger and physical balance mismatch fails closed','ai_v2_ledger_balance_mismatch');
+
+// Reject an unbacked carry mutation even when the changed carry is below 1000.
+$tamper=quote($store,requestKey('unbacked-carry'),$owner,100);
+$db->exec('UPDATE ai_settlement_v2_wallet_accounts SET liquid_minor=161 WHERE wallet_id=1');
+rejects($db,fn()=>$escrow->reserve($tamper['request_key'],$owner),'unbacked liquid carry fails journal reconciliation','ai_v2_wallet_journal_aggregate_mismatch');
+$db->exec('UPDATE ai_settlement_v2_wallet_accounts SET liquid_minor=160 WHERE wallet_id=1');
+$oldReceipt=quote($store,requestKey('pre-funding-receipt'),$owner,100);
+$escrow->reserve($oldReceipt['request_key'],$owner);
+$oldEvidence=receipt($store,$oldReceipt,'100',true);
+rejects($db,fn()=>$escrow->capture($oldReceipt['request_key'],$owner,$oldEvidence),'receipt settled before funding rejected even if recorded later','ai_v2_wallet_receipt_precedes_funding');
+$escrow->release($oldReceipt['request_key'],$owner); // over-cap observation remains uncharged
+$zero=quote($store,requestKey('zero-cost'),$owner,0);
+$escrow->reserve($zero['request_key'],$owner);
+$zeroEvidence=receipt($store,$zero,'0');
+$zeroResult=$escrow->capture($zero['request_key'],$owner,$zeroEvidence);
+check(whole($zeroResult,'actual_minor')===0 && whole($zeroResult,'liquid_minor')===160 && $zeroResult['funding_tx_id']===null && $zeroResult['return_tx_id']===null,'zero costs create no legacy postings and preserve carry');
+
+// A synthetic whole-MAGIC writer acquires the same wallet lock before V2.
+// V2 must see the writer's newly committed product ledger, not a stale snapshot.
+$competing=quote($store,requestKey('legacy-writer-race'),$legacyRace,4000);
+$db->beginTransaction();
+one($db,'SELECT id FROM wallets WHERE id=9 FOR UPDATE');
+$waiting=startWorker('reserve',$competing['request_key'],$legacyRace);
+usleep(180000);
+check(proc_get_status($waiting[0])['running'],'V2 waits for an independently locked physical wallet');
+$db->exec('UPDATE wallets SET balance=7,lifetime_debit=2 WHERE id=9');
+$db->exec("INSERT INTO wallet_transactions(public_id,wallet_id,transaction_type,status,amount,direction,source_application_id,source_table,source_key,idempotency_key,reference_type,reference_id,description,metadata_json,occurred_at) VALUES('synthetic-legacy-race',9,'service_usage','posted',2,'debit',1,'fixture_legacy','legacy-race','legacy-race','fixture_legacy','legacy-race','synthetic old-path posting','{}',UTC_TIMESTAMP(3))");
+$legacyTx=$db->lastInsertId();$st=$db->prepare("INSERT INTO wallet_entries(transaction_id,wallet_id,asset_id,direction,amount,signed_amount,balance_after) VALUES(?,9,1,'debit',2,-2,7)");$st->execute([$legacyTx]);
+$db->commit();
+$legacyResult=readWorker($waiting);
+check($legacyResult['ok']===false && $legacyResult['error']==='ai_v2_wallet_insufficient_scoped' && whole(wallet($db,9),'balance')===7 && whole(wallet($db,9),'reserved_balance')===2,'current same-PDO projection sees prior legacy debit and preserves other-product reservation');
 
 // Two independent PHP processes/DB connections race for the same 5-MAGIC wallet.
 $a=quote($store,requestKey('race-1'),$race,4000);$b=quote($store,requestKey('race-2'),$race,4000);

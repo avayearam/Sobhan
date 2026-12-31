@@ -280,6 +280,7 @@ final class CoreAiSettlementV2WalletEscrow
                 // The input is trusted fixture evidence only. A matching hash is not provider verification.
                 if (!$r || $r['evidence_source']!=='settled' || !hash_equals((string)$r['evidence_hash'],$evidence)
                     || !hash_equals((string)$r['provider_account_ref_hash'],(string)$q['provider_account_ref_hash'])) throw new DomainException('ai_v2_wallet_receipt_unverified');
+                if (strcmp((string)$r['provider_settled_at'],(string)$h['reserved_at'])<0 || strcmp((string)$r['observed_at'],(string)$r['provider_settled_at'])<0) throw new DomainException('ai_v2_wallet_receipt_precedes_funding');
                 $actual=CoreAiSettlementV2Math::settledPriceMinor('settled',(string)$r['provider_cost_irt'],$q['markup_bps'],$q['cap_minor']);
                 if ($r['cap_decision']!=='within_cap' || self::number($r['projected_charge_minor'])!==$actual) throw new DomainException('ai_v2_wallet_receipt_not_reconciled');
                 $receiptFingerprint=(string)$r['receipt_fingerprint'];
